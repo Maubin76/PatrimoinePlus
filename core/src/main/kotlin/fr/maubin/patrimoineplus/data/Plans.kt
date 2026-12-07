@@ -15,14 +15,32 @@ import fr.maubin.patrimoineplus.ui.goals.Goals
 import fr.maubin.patrimoineplus.ui.goals.MonthGoal
 import fr.maubin.patrimoineplus.ui.goals.MonthGoalKind
 import fr.maubin.patrimoineplus.ui.goals.MonthPlan
+import fr.maubin.patrimoineplus.data.backup.BudgetDomainDto
+import fr.maubin.patrimoineplus.data.backup.BudgetAccountDto
+import fr.maubin.patrimoineplus.domain.calc.kFamilyView
+import fr.maubin.patrimoineplus.ui.goals.currentMonthPlan
+import java.time.LocalDate
+import java.time.YearMonth
 
 /*
 	Budget de la famille rangé dans le fichier d'échange (format 8) : un seul
-	budget, commun à tous les profils. Lève IllegalArgumentException sur une
-	valeur inconnue (voir validateBackup).
+	budget, commun à tous les profils, avec les domaines choisis des
+	catégories et les comptes suivis (format 10). Lève
+	IllegalArgumentException sur une valeur inconnue (voir validateBackup).
 */
 fun BackupFile.budgetOf(): Budget =
-	Budget(budget.map { inLine ->
+	Budget(
+		lines    = budgetLines(),
+		domains  = budgetDomains.associate { it.categoryId to ExpenseTheme.valueOf(it.theme) },
+		accounts = budgetAccounts.map { it.accountId }
+	)
+
+/*
+	Lignes du budget de la famille. Lève IllegalArgumentException sur une
+	valeur inconnue.
+*/
+private fun BackupFile.budgetLines(): List<BudgetLine> =
+	budget.map { inLine ->
 		BudgetLine(
 			id         = inLine.id,
 			section    = BudgetSection.valueOf(inLine.section),
@@ -33,7 +51,7 @@ fun BackupFile.budgetOf(): Budget =
 			theme      = inLine.theme?.let { ExpenseTheme.valueOf(it) },
 			profileId  = inLine.profileId
 		)
-	})
+	}
 
 /*
 	Objectifs de chaque vue rangés dans le fichier d'échange (format 8), par
@@ -77,7 +95,37 @@ fun BackupFile.goalsByScope(): Map<String, Goals>
 	inBudget : budget
 */
 fun BackupFile.withBudget(inBudget: Budget): BackupFile =
-	copy(budget = inBudget.lines.map { BudgetLineDto(it.id, it.section.name, it.name, it.amount, it.categoryId, it.accountId, it.theme?.name, it.profileId) })
+	copy(
+		budget         = inBudget.lines.map { BudgetLineDto(it.id, it.section.name, it.name, it.amount, it.categoryId, it.accountId, it.theme?.name, it.profileId) },
+		budgetDomains  = inBudget.domains.entries.sortedBy { it.key }.map { BudgetDomainDto(it.key, it.value.name) },
+		budgetAccounts = inBudget.accounts.map { BudgetAccountDto(it) }
+	)
+
+/*
+	Objectifs du mois gardés pour toute la famille (vue kFamilyView), mois du
+	plus ancien au plus récent. Lève IllegalArgumentException sur une valeur
+	inconnue.
+*/
+fun BackupFile.familyMonthPlans(): List<MonthPlan> = goalsByScope()[kFamilyView]?.months.orEmpty()
+
+/*
+	Fichier dont les objectifs du mois en cours suivent le budget : ils sont
+	tirés du budget (sur les données de toute la famille) et gardés avec ceux
+	de la famille, si bien qu'à la fin du mois ils restent figés dans
+	l'historique ; retirés si le budget ne prévoit plus rien. Null si rien ne
+	change (contenu identique d'un appareil à l'autre pour un même budget).
+	inToday : date du jour
+*/
+fun BackupFile.withCurrentMonthPlan(inToday: LocalDate): BackupFile?
+{
+	val vMonth   = YearMonth.from(inToday).toString()									// mois en cours
+	val vData    = runCatching { toDataSet() }.getOrNull() ?: return null				// données de toute la famille
+	val vPlan    = currentMonthPlan(vData.budget, vData, inToday)						// objectifs tirés du budget
+	val vStored  = monthGoals.filter { it.scope == kFamilyView && it.month == vMonth }	// lignes gardées pour ce mois
+	val vRows    = vPlan?.goals?.map { MonthGoalDto(kFamilyView, vPlan.month, vPlan.confirmed, it.id, it.kind.name, it.target, it.theme?.name) }.orEmpty()	// lignes attendues
+	if (vRows == vStored) return null
+	return copy(monthGoals = monthGoals.filterNot { it.scope == kFamilyView && it.month == vMonth } + vRows)
+}
 
 /*
 	Fichier dont les objectifs d'une vue sont remplacés ; ceux des autres vues

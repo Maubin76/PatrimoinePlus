@@ -48,8 +48,6 @@ import fr.maubin.patrimoineplus.ui.property.editPurchaseForm
 import fr.maubin.patrimoineplus.ui.property.editSaleForm
 import fr.maubin.patrimoineplus.ui.planning.RecurrenceForm
 import fr.maubin.patrimoineplus.ui.theme.ColorTheme
-import fr.maubin.patrimoineplus.ui.goals.planMonth
-import fr.maubin.patrimoineplus.ui.goals.withPlan
 
 import fr.maubin.patrimoineplus.domain.calc.scoped
 import fr.maubin.patrimoineplus.domain.calc.kDefaultProfileId
@@ -99,7 +97,10 @@ import fr.maubin.patrimoineplus.ui.components.backdropCode
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import java.nio.file.StandardCopyOption
-import fr.maubin.patrimoineplus.desktop.data.NavPosition
+import fr.maubin.patrimoineplus.desktop.data.NavPosition
+import fr.maubin.patrimoineplus.ui.budget.BudgetLine
+import fr.maubin.patrimoineplus.ui.budget.ExpenseTheme
+import fr.maubin.patrimoineplus.ui.budget.themeOfCategory
 
 private const val kDayCheckMillis = 60_000L										// contrôle du changement de jour
 
@@ -1489,21 +1490,46 @@ class DesktopController(
 	}
 
 	/*
-		Fixe les objectifs d'un mois à partir du budget (dépenses par thème,
-		épargne des investissements prévus) ; ceux déjà fixés pour ce mois sont
-		remplacés.
-		inMonth : mois
-	*/
-	fun confirmMonthGoals(inMonth: YearMonth) = setGoals(goals.value.withPlan(planMonth(budget.value, viewData(), inMonth, today())))
-
-	/*
-		Remplace le budget et l'enregistre.
+		Remplace le budget et l'enregistre ; les objectifs du mois en cours
+		suivent (voir Workspace.applyDue).
 		inBudget : budget
 	*/
 	fun setBudget(inBudget: Budget)
 	{
 		edit { EditResult.Done(it.withBudget(inBudget)) }
 	}
+
+	/*
+		Remplace les lignes du budget, sans toucher aux domaines ni aux comptes
+		suivis.
+		inLines : lignes
+	*/
+	fun setBudgetLines(inLines: List<BudgetLine>) = setBudget(budget.value.copy(lines = inLines))
+
+	/*
+		Range une catégorie de dépense dans un domaine du budget ; le domaine
+		tiré de son nom (ou null) retire le choix.
+		inCategoryId : catégorie
+		inTheme      : domaine ; null pour revenir au domaine tiré du nom
+	*/
+	fun setBudgetDomain(
+		inCategoryId : String,
+		inTheme      : ExpenseTheme?
+	)
+	{
+		val vName    = workspace.value.data.categories.firstOrNull { it.id == inCategoryId }?.name ?: return	// nom de la catégorie
+		val vBudget  = budget.value																	// budget
+		val vDomains = if (inTheme == null || inTheme == themeOfCategory(vName)) vBudget.domains - inCategoryId else vBudget.domains + (inCategoryId to inTheme)	// domaines choisis
+		setBudget(vBudget.copy(domains = vDomains))
+	}
+
+	/*
+		Choisit les comptes suivis par le budget (réel du budget et des
+		objectifs du mois) ; vide pour revenir au choix par défaut (comptes
+		courants joints).
+		inAccountIds : comptes, dans l'ordre des comptes
+	*/
+	fun setBudgetAccounts(inAccountIds: List<String>) = setBudget(budget.value.copy(accounts = inAccountIds))
 
 	/*
 		Remplace les objectifs et les enregistre sur le PC.

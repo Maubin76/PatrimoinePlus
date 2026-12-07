@@ -90,6 +90,8 @@ fun countChanges(
 	count(vBefore.budget.associateBy { it.id }, vAfter.budget.associateBy { it.id })
 	count(vBefore.goals.associateBy { it.scope + "/" + it.id }, vAfter.goals.associateBy { it.scope + "/" + it.id })
 	count(vBefore.monthGoals.groupBy { it.scope + "/" + it.month }, vAfter.monthGoals.groupBy { it.scope + "/" + it.month })
+	count(vBefore.budgetDomains.associateBy { it.categoryId }, vAfter.budgetDomains.associateBy { it.categoryId })
+	count(vBefore.budgetAccounts.associateBy { it.accountId }, vAfter.budgetAccounts.associateBy { it.accountId })
 	return ChangeCount(vAdded, vEdited, vGone)
 }
 

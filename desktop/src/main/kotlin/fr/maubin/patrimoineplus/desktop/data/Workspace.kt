@@ -37,7 +37,8 @@ import fr.maubin.patrimoineplus.data.sync.MergeConflict
 import fr.maubin.patrimoineplus.data.sync.MergeSide
 import fr.maubin.patrimoineplus.data.sync.SyncPlan
 import fr.maubin.patrimoineplus.data.sync.planSync
-import fr.maubin.patrimoineplus.data.sync.HistoryAuthor
+import fr.maubin.patrimoineplus.data.sync.HistoryAuthor
+import fr.maubin.patrimoineplus.data.withCurrentMonthPlan
 
 private const val kPollMillis  = 2_000L											// intervalle de surveillance du fichier
 private const val kFlushMillis = 1_500L											// délai entre une modification et l'écriture
@@ -413,14 +414,18 @@ class Workspace(private val inClock: Clock)
 
 	/*
 		Crée les opérations des échéances arrivées (opérations récurrentes,
-		mensualités des crédits) comme une modification du PC : affichées tout
-		de suite, écrites ensuite dans le fichier d'échange. Sans effet s'il n'y
-		a rien d'échu, hors données ou pendant un conflit.
+		mensualités des crédits) et met les objectifs du mois en cours au
+		niveau du budget (gardés, ils restent figés à la fin du mois), comme
+		une modification du PC : affichées tout de suite, écrites ensuite dans
+		le fichier d'échange. Sans effet s'il n'y a rien à faire, hors données
+		ou pendant un conflit.
 	*/
 	private fun applyDue()
 	{
 		if (fConflict != null || fState.value.source == Source.None) return
-		val vNext = fEditor.applyDue(fFile, fState.value.today) ?: return			// contenu avec les échéances
+		val vDue  = fEditor.applyDue(fFile, fState.value.today)						// contenu avec les échéances ; null sans
+		val vBase = vDue ?: fFile														// contenu de départ des objectifs
+		val vNext = vBase.withCurrentMonthPlan(fState.value.today) ?: vDue ?: return	// contenu avec les objectifs du mois
 		edit { EditResult.Done(vNext) }
 	}
 

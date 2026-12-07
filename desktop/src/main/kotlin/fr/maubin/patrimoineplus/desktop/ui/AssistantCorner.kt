@@ -183,12 +183,13 @@ fun rememberAssistantMood(
 	inController : DesktopController
 ): AssistantMood
 {
-	val vBudget by inController.budget.collectAsState()								// budget de la vue
+	val vBudget by inController.budget.collectAsState()								// budget de la famille
 	val vGoals  by inController.goals.collectAsState()								// objectifs de la vue
-	return remember(inSpace.data, inSpace.today, vBudget, vGoals) {
+	val vWork   by inController.workspace.collectAsState()							// données de toute la famille (réel du budget)
+	return remember(inSpace.data, vWork.data, inSpace.today, vBudget, vGoals) {
 		val vData   = inSpace.data															// données
 		val vChange = buildHomeState(vData.accounts, vData.transactions, vData.prices, inSpace.today, vData.loans).monthChange	// variation du mois
-		val vView   = if (vBudget.lines.isEmpty()) null else compareBudget(vBudget, vData, YearMonth.from(inSpace.today))	// budget du mois
+		val vView   = if (vBudget.lines.isEmpty()) null else compareBudget(vBudget, vWork.data, YearMonth.from(inSpace.today))	// budget du mois, sur ses comptes suivis
 		assistantMood(vChange, vView, evaluateGoals(vGoals, vData, inSpace.today))
 	}
 }

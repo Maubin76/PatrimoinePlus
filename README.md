@@ -65,8 +65,8 @@ biens immobiliers, objets de collection et crédits, et calcule votre
 | **Cours automatiques** | Cours des titres récupérés chaque jour par leur ISIN, historique compris | ✅ | ✅ |
 | **Catégories** | Personnalisables, avec icônes ; réaffectation des opérations à la suppression | ✅ | ✅ |
 | **Profils et vue Famille** | Un profil par personne, comptes partagés avec la part de chacun, vue d'ensemble de la famille | ✅ | ✅ |
-| **Budget prévisionnel** | Mois type en entrées, dépenses par thème et investissements, schéma de cashflow | — | ✅ |
-| **Objectifs** | Objectifs chiffrés (épargne, patrimoine, taux d'épargne…) et objectifs du mois suivis sur les opérations | — | ✅ |
+| **Budget prévisionnel** | Mois type global en entrées, dépenses par domaine et investissements, schéma de cashflow ; domaine de chaque catégorie et comptes suivis (le compte joint par défaut) au choix | — | ✅ |
+| **Objectifs** | Objectifs chiffrés (épargne, patrimoine, taux d'épargne…) et objectifs du mois tirés tout seuls du budget, avec le détail des dépenses par catégorie | — | ✅ |
 | **Bilan mois par mois** | Dépenses et revenus sur douze mois, taux d'épargne, tableau catégories × mois | — | ✅ |
 | **Bilan annuel** | Patrimoine de début et de fin d'année, revenus, dépenses, plus-values, crédits ; export PDF | — | ✅ |
 | **Projection** | Patrimoine estimé à 5, 10, 20 ou 30 ans selon trois scénarios | — | ✅ |

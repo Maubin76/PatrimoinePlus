@@ -646,10 +646,20 @@ bord** de pilotage plutôt qu'une suite d'écrans.
   dépenses et d'investissements (nom et montant) ; une dépense porte l'un
   des six **thèmes** Vie quotidienne, Plaisirs, Abonnements, Transports,
   Logement, Crédit (affichés sur deux colonnes de trois), qui la regroupe
-  dans le schéma et dans les objectifs du mois (le réel d'un thème vient
-  des catégories du même nom ; Crédit : « Crédit », « Prêt », « Emprunt » ;
-  Plaisirs : « Plaisirs », « Loisirs », « Sorties » ; toutes les autres
-  catégories de dépense : Vie quotidienne) ; bandeau « Objectifs du mois » (mois en cours ou suivant) ;
+  dans le schéma et dans les objectifs du mois. Le réel d'un thème (ou
+  **domaine**) vient des catégories qui lui appartiennent : par défaut
+  d'après leur nom (Crédit : « Crédit », « Prêt », « Emprunt » ; Plaisirs :
+  « Plaisirs », « Loisirs », « Sorties » ; toutes les autres catégories de
+  dépense : Vie quotidienne), ou au choix, tuile **« Domaines des
+  catégories »** en bas de la page (menu par catégorie, « choisi » quand il
+  diffère du nom, « D'après son nom » pour revenir ; `Budget.domains`).
+  Tuile **« Comptes suivis »** : le réel du budget et des objectifs du mois
+  vient de ces comptes, **comptés en entier quelle que soit la vue** ; par
+  défaut les comptes courants joints (au moins deux propriétaires), sinon
+  tous les comptes ; pastilles à cocher, « Par défaut » pour revenir
+  (`Budget.accounts`, `budgetScope`). Domaines et comptes suivis sont rangés
+  dans le fichier d'échange (format 10, onglets « Domaines du budget » et
+  « Comptes du budget ») ;
   **diagramme de cashflow (Sankey)** du budget sur
   quatre colonnes : entrées → budget → investissements (en haut) puis
   thèmes de dépenses (du plus fort au plus faible), puis reste →
@@ -676,16 +686,24 @@ bord** de pilotage plutôt qu'une suite d'écrans.
   placement, épargne mensuelle, taux d'épargne), mises à jour à la main ou à
   cocher, avec rythme, date estimée et effort mensuel ; idées toutes prêtes
   (matelas de sécurité de trois mois de dépenses, remplir le PEA, apport pour
-  un achat immobilier…). **Objectifs du mois** : fixés depuis le Budget
-  (« Fixer les objectifs du mois » sur le mois affiché, « Mettre à jour »
-  ensuite) : une dépense maximale par thème prévu et une épargne minimale
-  égale aux investissements prévus ; suivis automatiquement sur les
-  opérations (dépenses du thème, mis de côté), états En cours, Tenu,
-  Dépassé, Atteint, Manqué ; navigation par mois et **historique** des mois
-  écoulés (réussis sur fixés), figé une fois le mois passé. Propres à chaque
-  vue (profil ou Famille), rangés dans le fichier d'échange (format 8,
-  onglets Objectifs et Objectifs du mois, colonne « ID vue » : identifiant du
-  profil, « * » pour la famille).
+  un achat immobilier…). **Objectifs du mois** : **tirés tout seuls du
+  budget**, un mois type global (plus rien à « fixer ») : une dépense
+  maximale par domaine prévu et une épargne minimale égale aux
+  investissements prévus ; suivis sur les opérations des comptes suivis par
+  le budget, comptés en entier (dépenses du domaine, mis de côté depuis les
+  comptes courants suivis), états En cours, Tenu, Dépassé, Atteint, Manqué ;
+  **détail par catégorie** à déplier sous chaque objectif de dépense (capital
+  remboursé en ligne à part pour le domaine Crédit), un clic sur une
+  catégorie ouvrant ses opérations du mois dans la Recherche ; navigation
+  par mois et **historique** des mois écoulés (réussis sur fixés). Le mois en
+  cours suit le budget : à chaque modification, à l'ouverture et au
+  changement de jour, le PC garde ses objectifs avec ceux de la famille
+  (`withCurrentMonthPlan`, date du premier du mois : deux PC écrivent la même
+  chose) ; à la fin du mois ils restent figés. Communs à toute la famille,
+  rangés dans le fichier d'échange (format 8, onglets Objectifs et Objectifs
+  du mois, colonne « ID vue » : « * » ; les objectifs globaux restent
+  propres à chaque vue ; les anciens objectifs du mois fixés par profil sont
+  gardés dans le fichier mais plus affichés).
 - **Fusion élément par élément** (PC et téléphone, `core/data/sync/Merge.kt`,
   `SyncPlan.kt`) : chaque appareil garde la **dernière version commune**
   (PC : en mémoire ; téléphone : `sync-base.json.gz` dans son dossier privé).
@@ -761,6 +779,10 @@ bord** de pilotage plutôt qu'une suite d'écrans.
   démonstration ni sans compte. Réglages › Données : date de la dernière
   et « Sauvegarder maintenant » (`desktop/.../data/PcBackup.kt`).
 - Réglages de l'appli PC : `%APPDATA%\PatrimoinePlus\desktop.properties`.
+- **Enregistrer sous** (export du cashflow, bilan annuel en PDF, copie des
+  données ; `desktop/.../SaveChooser.kt`) : l'extension est ajoutée si elle
+  manque ; un fichier qui existe déjà n'est remplacé qu'après confirmation
+  (« Remplacer » ou « Annuler », qui laisse choisir un autre nom).
 - Un installateur `.msi` est possible gratuitement (le plugin Compose
   télécharge WiX lui-même).
 

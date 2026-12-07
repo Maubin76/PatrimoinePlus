@@ -184,34 +184,35 @@ private fun selfTest(): Int = runCatching {
 }
 
 /*
-	Choix du fichier où enregistrer une copie des données (classeur) ; null si
+	Choix du fichier où enregistrer une copie des données (classeur) ; un
+	fichier existant n'est remplacé qu'après confirmation ; null si
 	l'utilisateur annule.
 */
 private fun pickSaveFile(): Path?
 {
-	val vChooser = JFileChooser().apply {
+	val vChooser = SaveChooser("xlsx").apply {
 		dialogTitle  = "Enregistrer une copie des données"
 		selectedFile = java.io.File("patrimoineplus-copie-${LocalDate.now()}.xlsx")
 	}																			// sélecteur
-	return if (vChooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) vChooser.selectedFile.toPath() else null
+	return if (vChooser.showSaveDialog(null) == JFileChooser.APPROVE_OPTION) vChooser.target(vChooser.selectedFile).toPath() else null
 }
 
 /*
-	Choix d'un fichier à écrire (export PDF), avec un nom proposé ; null si
-	l'utilisateur annule.
+	Choix d'un fichier à écrire (export PDF ou image), avec un nom proposé ;
+	l'extension est ajoutée si elle manque, et un fichier existant n'est
+	remplacé qu'après confirmation ; null si l'utilisateur annule.
 	inName : nom proposé (son extension sert de filtre)
 */
 private fun pickSave(inName: String): Path?
 {
 	val vExtension = inName.substringAfterLast('.', "")								// extension du fichier
-	val vChooser   = JFileChooser().apply {
+	val vChooser   = SaveChooser(vExtension).apply {
 		dialogTitle  = "Enregistrer sous"
 		selectedFile = java.io.File(inName)
 		if (vExtension.isNotEmpty()) fileFilter = javax.swing.filechooser.FileNameExtensionFilter(vExtension.uppercase(), vExtension)
 	}																			// sélecteur
 	if (vChooser.showSaveDialog(null) != JFileChooser.APPROVE_OPTION) return null
-	val vFile = vChooser.selectedFile.toPath()										// fichier choisi
-	return if (vExtension.isEmpty() || vFile.fileName.toString().endsWith(".$vExtension", ignoreCase = true)) vFile else vFile.resolveSibling("${vFile.fileName}.$vExtension")
+	return vChooser.target(vChooser.selectedFile).toPath()
 }
 
 /*

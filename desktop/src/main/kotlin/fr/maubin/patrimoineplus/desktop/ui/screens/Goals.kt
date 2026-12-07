@@ -110,6 +110,12 @@ import fr.maubin.patrimoineplus.ui.components.LemonButton
 import fr.maubin.patrimoineplus.ui.components.GhostPill
 import fr.maubin.patrimoineplus.ui.components.GhostButton
 import fr.maubin.patrimoineplus.ui.components.LemonPillButton
+import fr.maubin.patrimoineplus.ui.goals.monthPlans
+import fr.maubin.patrimoineplus.ui.budget.budgetScope
+import fr.maubin.patrimoineplus.ui.budget.BudgetScope
+import fr.maubin.patrimoineplus.ui.budget.CategorySpend
+import fr.maubin.patrimoineplus.domain.calc.kFamilyView
+import fr.maubin.patrimoineplus.ui.search.SearchQuery
 
 private const val kBarMillis = 420														// remplissage de la barre d'avancement
 
@@ -184,7 +190,7 @@ fun GoalsScreen(
 				TileGrid(vViews, 400.dp) { inView, inMod -> GoalTile(inView, inSpace, inMod, { vOpen(draftOf(inView.goal)) }, vUpdate) }
 			}
 			Spacer(Modifier.height(12.dp))
-			MonthSection(vGoals, inSpace, inController)
+			MonthSection(inSpace, inController)
 		}
 		AnimatedVisibility(
 			visible = vDraft != null,
@@ -636,36 +642,47 @@ private fun goalAccent(
 	}
 
 /*
-	Section des objectifs du mois : mois choisi (mois en cours par défaut,
-	navigation dans l'historique), ses objectifs fixés depuis le budget et
-	leur suivi sur les opérations, puis l'historique des mois précédents
-	(réussis sur fixés), un clic ouvrant un mois.
-	inGoals      : objectifs (mois fixés)
-	inSpace      : données
+	Section des objectifs du mois, tirés automatiquement du budget (commun à
+	toute la famille, suivis sur ses comptes, comptés en entier quelle que
+	soit la vue) : mois choisi (mois en cours par défaut, navigation dans
+	l'historique), ses objectifs et leur suivi, le détail des dépenses par
+	catégorie, puis l'historique des mois écoulés (réussis sur fixés), un
+	clic ouvrant un mois.
+	inSpace      : données de la vue (date du jour)
 	inController : contrôleur
 */
 @Composable
 private fun MonthSection(
-	inGoals      : Goals,
 	inSpace      : WorkspaceState,
 	inController : DesktopController
 )
 {
-	val vBudget by inController.budget.collectAsState()									// budget (comptes suivis en investissement)
+	val vBudget by inController.budget.collectAsState()									// budget (domaines, comptes suivis)
+	val vWork   by inController.workspace.collectAsState()								// données de toute la famille
+	val vFamily = vWork.data																// données de toute la famille
 	val vToday  = YearMonth.from(inSpace.today)											// mois en cours
+	val vPlans  = remember(vFamily, vBudget, inSpace.today) { monthPlans(vFamily.goals[kFamilyView]?.months.orEmpty(), vBudget, vFamily, inSpace.today) }	// objectifs de chaque mois
+	val vScope  = remember(vBudget, vFamily) { budgetScope(vBudget, vFamily.accounts) }	// comptes suivis
 	var vMonth  by remember { mutableStateOf(vToday) }									// mois affiché
-	val vFirst  = inGoals.months.firstOrNull()?.yearMonth?.coerceAtMost(vToday) ?: vToday	// premier mois fixé
-	val vLast   = listOfNotNull(vToday, inGoals.months.lastOrNull()?.yearMonth).max()		// dernier mois (le suivant peut être fixé d'avance)
-	val vPlan   = inGoals.plan(vMonth)													// objectifs du mois affiché
-	val vViews  = remember(vPlan, inSpace.data, vBudget, inSpace.today) { vPlan?.let { evaluateMonth(it, inSpace.data, vBudget, inSpace.today) }.orEmpty() }	// objectifs évalués
+	val vFirst  = vPlans.firstOrNull()?.yearMonth?.coerceAtMost(vToday) ?: vToday		// premier mois gardé
+	val vPlan   = vPlans.firstOrNull { it.yearMonth == vMonth }							// objectifs du mois affiché
+	val vViews  = remember(vPlan, vFamily, vBudget, inSpace.today) { vPlan?.let { evaluateMonth(it, vFamily, vBudget, inSpace.today) }.orEmpty() }	// objectifs évalués
+	val vOpen   = { inCategoryId: String ->
+		inController.openSearch(SearchQuery(accountId = vScope.accounts?.singleOrNull(), categoryId = inCategoryId, from = vMonth.atDay(1), to = vMonth.atEndOfMonth()))
+	}																					// opérations d'une catégorie dans le mois
 	Row(verticalAlignment = Alignment.CenterVertically) {
 		Box(Modifier.weight(1f)) { SectionHeader(inTitle = "Objectifs du mois", inModifier = Modifier.tourAnchor("goals.month")) }
-		Box(Modifier.width(300.dp)) { MonthSwitcher(vMonth, vFirst, vLast, { vMonth = it }) }
+		Box(Modifier.width(300.dp)) { MonthSwitcher(vMonth, vFirst, vToday, { vMonth = it }) }
 	}
+	Text(
+		"Tirés du budget, suivis sur ${scopeText(vScope, vFamily)}" + if (vMonth == vToday) " ; ils suivent le budget jusqu’à la fin du mois, puis restent figés." else ".",
+		style = MaterialTheme.typography.bodyMedium,
+		color = MaterialTheme.colorScheme.onSurfaceVariant
+	)
 	if (vPlan == null)
 	{
 		Tile {
-			Hint(if (vMonth.isBefore(vToday)) "Aucun objectif n’avait été fixé pour ${monthTitle(vMonth).lowercase()}." else "Pas encore d’objectifs pour ${monthTitle(vMonth).lowercase()} : fixez-les depuis votre budget.")
+			Hint(if (vMonth.isBefore(vToday)) "Aucun objectif n’avait été gardé pour ${monthTitle(vMonth).lowercase()}." else "Ajoutez des dépenses ou des investissements au budget : les objectifs du mois en découlent tout seuls.")
 			if (!vMonth.isBefore(vToday))
 			{
 				Spacer(Modifier.height(8.dp))
@@ -676,14 +693,14 @@ private fun MonthSection(
 	else
 	{
 		Text("${vViews.count { it.success }} objectif(s) réussi(s) sur ${vViews.size}" + if (vMonth == vToday) " pour l’instant." else ".", style = MaterialTheme.typography.titleMedium)
-		TileGrid(vViews, 320.dp) { inView, inMod -> MonthGoalTile(inView, inMod) }
+		TileGrid(vViews, 320.dp) { inView, inMod -> MonthGoalTile(inView, inMod, vOpen) }
 	}
-	val vPast = inGoals.months.filter { it.yearMonth.isBefore(vToday) }.reversed()		// mois écoulés, du plus récent
+	val vPast = vPlans.filter { it.yearMonth.isBefore(vToday) }.reversed()				// mois écoulés, du plus récent
 	if (vPast.isNotEmpty())
 	{
 		Tile(inTitle = "Historique") {
 			vPast.forEach { inPast ->
-				val vResult = remember(inPast, inSpace.data, vBudget, inSpace.today) { evaluateMonth(inPast, inSpace.data, vBudget, inSpace.today) }	// bilan du mois
+				val vResult = remember(inPast, vFamily, vBudget, inSpace.today) { evaluateMonth(inPast, vFamily, vBudget, inSpace.today) }	// bilan du mois
 				Row(
 					modifier          = Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(MaterialTheme.shapes.small).clickable(onClickLabel = "Voir le mois") { vMonth = inPast.yearMonth }.padding(horizontal = 8.dp),
 					verticalAlignment = Alignment.CenterVertically
@@ -699,19 +716,33 @@ private fun MonthSection(
 }
 
 /*
-	Tuile d'un objectif du mois : thème (ou épargne) et état. Dépenses : ce
-	qu'il reste à dépenser dans le thème (ou le dépassement), barre
+	Comptes suivis par le budget, en clair : leurs noms, ou « tous les comptes ».
+	inScope  : comptes suivis
+	inFamily : données de toute la famille
+*/
+private fun scopeText(
+	inScope  : BudgetScope,
+	inFamily : fr.maubin.patrimoineplus.data.DataSet
+): String =
+	inScope.accounts?.let { inIds -> inFamily.accounts.filter { it.id in inIds }.joinToString(", ") { it.name } } ?: "tous les comptes"
+
+/*
+	Tuile d'un objectif du mois : domaine (ou épargne) et état. Dépenses : ce
+	qu'il reste à dépenser dans le domaine (ou le dépassement), barre
 	d'utilisation qui se remplit au fil des dépenses avec la part restante
-	écrite à côté, puis le montant dépensé.
+	écrite à côté, puis le montant dépensé et son détail par catégorie, à
+	déplier (un clic sur une catégorie ouvre ses opérations du mois).
 	Épargne : mis de côté sur la cible, barre, puis ce qu'il reste à mettre
 	de côté.
-	inView : objectif évalué
-	inMod  : place de la tuile
+	inView       : objectif évalué
+	inMod        : place de la tuile
+	inOnCategory : ouvre les opérations du mois d'une catégorie
 */
 @Composable
 private fun MonthGoalTile(
-	inView : MonthGoalView,
-	inMod  : Modifier
+	inView       : MonthGoalView,
+	inMod        : Modifier,
+	inOnCategory : (String) -> Unit = {}
 )
 {
 	val vGoal   = inView.goal																// objectif
@@ -749,6 +780,47 @@ private fun MonthGoalTile(
 				else                          -> "Encore ${vMoney(vGoal.target - inView.actual)} à mettre de côté."
 			}
 		)
+		if (vSpend && inView.details.isNotEmpty()) SpendDetail(inView.details, vMoney, inOnCategory)
+	}
+}
+
+/*
+	Détail des dépenses d'un domaine, replié par défaut : « Détail par
+	catégorie » le déplie ; chaque catégorie avec son montant du mois, un
+	clic ouvrant ses opérations (le capital remboursé n'en a pas).
+	inDetails    : dépenses par catégorie, de la plus forte à la plus faible
+	inMoney      : montant en texte (mode discret respecté)
+	inOnCategory : ouvre les opérations du mois d'une catégorie
+*/
+@Composable
+private fun SpendDetail(
+	inDetails    : List<CategorySpend>,
+	inMoney      : (Long) -> String,
+	inOnCategory : (String) -> Unit
+)
+{
+	var vOpen  by remember { mutableStateOf(false) }										// détail déplié
+	val vMuted = MaterialTheme.colorScheme.onSurfaceVariant								// texte secondaire
+	Spacer(Modifier.height(8.dp))
+	Row(
+		modifier          = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClickLabel = if (vOpen) "Replier le détail" else "Déplier le détail") { vOpen = !vOpen }.padding(vertical = 6.dp),
+		verticalAlignment = Alignment.CenterVertically
+	) {
+		Text("Détail par catégorie (${inDetails.size})", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+		Icon(if (vOpen) LineIcons.ChevronUp else LineIcons.ChevronDown, contentDescription = null, tint = vMuted, modifier = Modifier.size(16.dp))
+	}
+	if (vOpen)
+	{
+		inDetails.forEach { inSpend ->
+			val vClick = inSpend.categoryId?.let { inId -> Modifier.clickable(onClickLabel = "Voir les opérations de ${inSpend.name}") { inOnCategory(inId) } } ?: Modifier	// ouvre les opérations
+			Row(
+				modifier          = Modifier.fillMaxWidth().heightIn(min = 32.dp).clip(MaterialTheme.shapes.small).then(vClick).padding(horizontal = 4.dp),
+				verticalAlignment = Alignment.CenterVertically
+			) {
+				Text(inSpend.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+				Text(inMoney(inSpend.amount), style = MaterialTheme.typography.bodyMedium, color = vMuted)
+			}
+		}
 	}
 }
 

@@ -203,7 +203,7 @@ construction. Seule la mise en page diffère.
 ### Formats et compatibilité
 
 - **Fichier d'échange** = classeur Excel (`core/data/backup`).
-  `kBackupVersion` (actuellement **9**) dans `BackupFormat.kt` : à augmenter
+  `kBackupVersion` (actuellement **10**) dans `BackupFormat.kt` : à augmenter
   à chaque changement de format, avec lecture des formats antérieurs
   conservée. La CI lit cette constante pour écrire « Format d'échange : N »
   dans les notes de release ; les applis s'en servent pour exiger la mise à

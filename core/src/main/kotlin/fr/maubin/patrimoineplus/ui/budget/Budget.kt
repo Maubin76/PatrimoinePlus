@@ -10,6 +10,7 @@ import java.time.YearMonth
 import fr.maubin.patrimoineplus.domain.model.Account
 import fr.maubin.patrimoineplus.domain.model.Ownership
 import fr.maubin.patrimoineplus.domain.model.Profile
+import fr.maubin.patrimoineplus.domain.model.Transaction
 
 private val kJson = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }	// format du fichier du budget
 
@@ -90,12 +91,32 @@ data class BudgetLine(
 )
 
 /*
-	Budget prévisionnel mensuel, commun à toute la famille (fichier d'échange).
-	lines : lignes, dans l'ordre de saisie
+	Budget prévisionnel mensuel, commun à toute la famille (fichier d'échange) :
+	un mois type, qui s'applique à chaque mois.
+	lines    : lignes, dans l'ordre de saisie
+	domains  : domaine choisi pour une catégorie de dépense, par identifiant de
+	           catégorie ; une catégorie absente prend le domaine tiré de son nom
+	accounts : comptes dont le réel est suivi (dépenses, entrées, épargne du
+	           mois), comptés en entier ; vide : choix par défaut (voir budgetScope)
 */
 @Serializable
-data class Budget(val lines: List<BudgetLine> = emptyList())
+data class Budget(
+	val lines    : List<BudgetLine>          = emptyList(),
+	val domains  : Map<String, ExpenseTheme> = emptyMap(),
+	val accounts : List<String>              = emptyList()
+)
 {
+	/*
+		Domaine d'une catégorie de dépense : celui choisi, sinon celui tiré de
+		son nom.
+		inCategoryId : identifiant de la catégorie
+		inName       : nom de la catégorie
+	*/
+	fun themeOf(
+		inCategoryId : String,
+		inName       : String
+	): ExpenseTheme = domains[inCategoryId] ?: themeOfCategory(inName)
+
 	/*
 		Total prévu d'une rubrique.
 		inSection : rubrique
@@ -107,6 +128,51 @@ data class Budget(val lines: List<BudgetLine> = emptyList())
 
 	// Comptes suivis en investissement (leurs versements y sont comptés, pas dans le thème Crédit).
 	val trackedAccounts: Set<String> get() = lines.filter { it.section == BudgetSection.INVESTMENT }.mapNotNull { it.accountId }.toSet()
+}
+
+/*
+	Comptes dont le budget suit le réel.
+	accounts : identifiants des comptes suivis ; null : tous les comptes
+	chosen   : vrai si l'utilisateur les a choisis ; faux pour le choix par défaut
+*/
+data class BudgetScope(
+	val accounts : Set<String>?,
+	val chosen   : Boolean
+)
+{
+	/*
+		Vrai si une opération touche un compte suivi.
+		inTx : opération
+	*/
+	fun covers(inTx: Transaction): Boolean = accounts == null || inTx.postings.any { it.accountId in accounts }
+
+	/*
+		Montant d'une opération compté dans sa catégorie, limité aux comptes
+		suivis (en entier, quelle que soit la part détenue).
+		inTx : opération
+	*/
+	fun categoryAmount(inTx: Transaction): Long =
+		if (accounts == null) inTx.categoryAmount()
+		else inTx.postings.map { it.accountId }.distinct().filter { it in accounts }.sumOf { inTx.categoryAmount(it) }
+}
+
+/*
+	Comptes suivis par le budget : ceux choisis (encore existants) ; par
+	défaut, les comptes courants joints (au moins deux propriétaires, non
+	archivés) ; sans compte joint, tous les comptes.
+	inBudget   : budget
+	inAccounts : comptes
+*/
+fun budgetScope(
+	inBudget   : Budget,
+	inAccounts : List<Account>
+): BudgetScope
+{
+	val vKnown  = inAccounts.map { it.id }.toSet()										// comptes existants
+	val vChosen = inBudget.accounts.filter { it in vKnown }.toSet()					// comptes choisis
+	if (vChosen.isNotEmpty()) return BudgetScope(vChosen, true)
+	val vJoint  = inAccounts.filter { it.type == AccountType.CHECKING && !it.archived && it.owners.size > 1 }.map { it.id }.toSet()	// comptes courants joints
+	return BudgetScope(vJoint.ifEmpty { null }, false)
 }
 
 /*
@@ -190,7 +256,7 @@ data class BudgetView(
 
 /*
 	Compare chaque ligne au réel d'un mois : entrées par leur catégorie
-	(tous comptes), dépenses par thème (catégories du thème, tous comptes,
+	(comptes suivis), dépenses par thème (catégories du thème, comptes suivis,
 	remboursements déduits ; le thème Crédit compte aussi le capital
 	remboursé, virements vers un compte Crédit), investissements par
 	les versements reçus sur leur compte (virements entrants moins sortants,
@@ -209,7 +275,8 @@ fun compareBudget(
 	val vMonthTxs = inData.transactions.filter { YearMonth.from(it.date) == inMonth }	// opérations du mois
 	val vKinds    = inData.categories.associate { it.id to it.kind }					// nature des catégories
 	val vNames    = inData.categories.associate { it.id to it.name }					// nom des catégories
-	val vThemeOf  = { inLine: BudgetLine -> inLine.theme ?: inLine.categoryId?.let(vNames::get)?.let(::themeOfCategory) ?: ExpenseTheme.DAILY }	// thème d'une dépense
+	val vScope    = budgetScope(inBudget, inData.accounts)								// comptes suivis
+	val vThemeOf  = { inLine: BudgetLine -> inLine.theme ?: inLine.categoryId?.let { inId -> vNames[inId]?.let { inBudget.themeOf(inId, it) } } ?: ExpenseTheme.DAILY }	// thème d'une dépense
 	val vActual   = { inLine: BudgetLine ->
 		when
 		{
@@ -217,7 +284,7 @@ fun compareBudget(
 			inLine.section == BudgetSection.INCOME && inLine.categoryId != null ->
 			{
 				val vSign = if (vKinds[inLine.categoryId] == CategoryKind.EXPENSE) -1L else 1L	// une dépense compte en positif
-				vSign * vMonthTxs.filter { it.hasCategory && it.categoryId == inLine.categoryId }.sumOf { it.categoryAmount() }
+				vSign * vMonthTxs.filter { it.hasCategory && it.categoryId == inLine.categoryId && vScope.covers(it) }.sumOf { vScope.categoryAmount(it) }
 			}
 			inLine.section == BudgetSection.INVESTMENT && inLine.accountId != null ->
 				vMonthTxs.filter { it.kind == TransactionKind.TRANSFER || it.kind == TransactionKind.ACQUISITION }.sumOf { inTx -> inTx.postings.filter { it.accountId == inLine.accountId }.sumOf { it.amountCents } }
@@ -225,7 +292,7 @@ fun compareBudget(
 		}
 	}																				// réel d'une ligne
 	val vViews  = inBudget.lines.map { BudgetLineView(it, vActual(it), if (it.section == BudgetSection.EXPENSE) vThemeOf(it) else null) }	// lignes comparées
-	val vSpent  = themeSpending(inData, inMonth, inBudget.trackedAccounts)			// dépenses nettes du mois par thème
+	val vSpent  = themeSpending(inData, inMonth, inBudget)								// dépenses nettes du mois par thème
 	val vThemes = ExpenseTheme.entries.mapNotNull { inTheme ->
 		vViews.filter { it.theme == inTheme }.takeIf { it.isNotEmpty() }?.let { ThemeView(inTheme, it, vSpent[inTheme] ?: 0L) }
 	}																				// thèmes du budget
@@ -233,33 +300,68 @@ fun compareBudget(
 }
 
 /*
-	Dépenses nettes d'un mois par thème (remboursements déduits) ; le thème
-	Crédit compte aussi le capital remboursé sur les comptes Crédit qui ne
-	sont pas suivis en investissement. Partagé par le budget et les objectifs
-	du mois.
-	inData    : données
-	inMonth   : mois
-	inTracked : comptes suivis en investissement (leurs versements n'y sont pas comptés)
+	Dépense d'un mois dans une catégorie (détail d'un domaine).
+	categoryId : catégorie ; null pour le capital remboursé des crédits
+	name       : nom affiché
+	amount     : dépenses nettes du mois (remboursements déduits)
 */
-fun themeSpending(
-	inData    : DataSet,
-	inMonth   : YearMonth,
-	inTracked : Set<String> = emptySet()
-): Map<ExpenseTheme, Long>
+data class CategorySpend(
+	val categoryId : String?,
+	val name       : String,
+	val amount     : Long
+)
+
+const val kRepaidCapital = "Capital remboursé"									// ligne du capital remboursé dans le détail du domaine Crédit
+
+/*
+	Dépenses nettes d'un mois par domaine et par catégorie (remboursements
+	déduits), sur les comptes suivis par le budget, chaque catégorie rangée
+	dans son domaine (choisi, sinon tiré de son nom) ; le domaine Crédit
+	compte aussi le capital remboursé sur les comptes Crédit qui ne sont pas
+	suivis en investissement (ligne « Capital remboursé »). Catégories de la
+	plus forte à la plus faible.
+	inData   : données
+	inMonth  : mois
+	inBudget : budget (domaines, comptes suivis, comptes suivis en investissement)
+*/
+fun themeDetails(
+	inData   : DataSet,
+	inMonth  : YearMonth,
+	inBudget : Budget = Budget()
+): Map<ExpenseTheme, List<CategorySpend>>
 {
 	val vMonthTxs = inData.transactions.filter { YearMonth.from(it.date) == inMonth }	// opérations du mois
-	val vKinds    = inData.categories.associate { it.id to it.kind }					// nature des catégories
-	val vNames    = inData.categories.associate { it.id to it.name }					// nom des catégories
-	val vSpent    = vMonthTxs
-		.filter { it.hasCategory && vKinds[it.categoryId] == CategoryKind.EXPENSE }
-		.groupBy { themeOfCategory(vNames.getValue(it.categoryId!!)) }
-		.mapValues { (_, inTxs) -> -inTxs.sumOf { it.categoryAmount() } }
-		.toMutableMap()																// dépenses nettes par thème
+	val vScope    = budgetScope(inBudget, inData.accounts)								// comptes suivis
+	val vExpense  = inData.categories.filter { it.kind == CategoryKind.EXPENSE }.associateBy { it.id }	// catégories de dépense
+	val vTracked  = inBudget.trackedAccounts											// comptes suivis en investissement
+	val vDetails  = vMonthTxs
+		.filter { it.hasCategory && it.categoryId in vExpense && vScope.covers(it) }
+		.groupBy { it.categoryId!! }
+		.map { (inId, inTxs) -> CategorySpend(inId, vExpense.getValue(inId).name, -inTxs.sumOf { vScope.categoryAmount(it) }) }
+		.filter { it.amount != 0L }
+		.groupBy { inBudget.themeOf(it.categoryId!!, it.name) }
+		.mapValues { (_, inList) -> inList.sortedByDescending { it.amount } }
+		.toMutableMap()																// dépenses nettes par domaine et catégorie
 	val vLoans    = inData.accounts.filter { it.type == AccountType.LOAN }.map { it.id }.toSet()	// comptes Crédit
-	val vRepaid   = vMonthTxs.filter { it.kind == TransactionKind.TRANSFER || it.kind == TransactionKind.LOAN_PAYMENT }.sumOf { inTx -> inTx.postings.filter { it.accountId in vLoans && it.accountId !in inTracked && it.amountCents > 0 }.sumOf { it.amountCents } }	// capital remboursé dans le mois
-	if (vRepaid != 0L) vSpent[ExpenseTheme.CREDIT] = (vSpent[ExpenseTheme.CREDIT] ?: 0L) + vRepaid
-	return vSpent
+	val vRepaid   = vMonthTxs
+		.filter { (it.kind == TransactionKind.TRANSFER || it.kind == TransactionKind.LOAN_PAYMENT) && vScope.covers(it) }
+		.sumOf { inTx -> inTx.postings.filter { it.accountId in vLoans && it.accountId !in vTracked && it.amountCents > 0 }.sumOf { it.amountCents } }	// capital remboursé dans le mois
+	if (vRepaid != 0L) vDetails[ExpenseTheme.CREDIT] = (vDetails[ExpenseTheme.CREDIT].orEmpty() + CategorySpend(null, kRepaidCapital, vRepaid)).sortedByDescending { it.amount }
+	return vDetails
 }
+
+/*
+	Dépenses nettes d'un mois par domaine (somme du détail par catégorie,
+	voir themeDetails). Partagé par le budget et les objectifs du mois.
+	inData   : données
+	inMonth  : mois
+	inBudget : budget (domaines, comptes suivis)
+*/
+fun themeSpending(
+	inData   : DataSet,
+	inMonth  : YearMonth,
+	inBudget : Budget = Budget()
+): Map<ExpenseTheme, Long> = themeDetails(inData, inMonth, inBudget).mapValues { (_, inList) -> inList.sumOf { it.amount } }
 
 /*
 	Flux d'un diagramme de cashflow.

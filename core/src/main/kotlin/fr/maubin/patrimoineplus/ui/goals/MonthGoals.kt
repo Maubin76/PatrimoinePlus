@@ -8,14 +8,17 @@ import fr.maubin.patrimoineplus.ui.budget.Budget
 import fr.maubin.patrimoineplus.ui.budget.BudgetSection
 import fr.maubin.patrimoineplus.ui.budget.ExpenseTheme
 import fr.maubin.patrimoineplus.ui.budget.compareBudget
-import fr.maubin.patrimoineplus.ui.budget.themeSpending
+import fr.maubin.patrimoineplus.ui.budget.themeDetails
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.YearMonth
+import fr.maubin.patrimoineplus.ui.budget.CategorySpend
+import fr.maubin.patrimoineplus.ui.budget.budgetScope
 
-// Objectifs du mois : fixés depuis le budget (« Fixer les objectifs du mois »),
-// une dépense maximale par thème et une épargne minimale (investissements
-// prévus), suivis sur les opérations du mois et gardés mois par mois
+// Objectifs du mois : tirés automatiquement du budget (mois type commun à
+// toute la famille), une dépense maximale par domaine et une épargne minimale
+// (investissements prévus), suivis sur les opérations des comptes suivis par
+// le budget ; le mois en cours suit le budget, un mois écoulé reste figé
 // (historique consultable).
 
 /*
@@ -78,14 +81,16 @@ enum class MonthGoalStatus(val label: String)
 
 /*
 	Objectif du mois évalué.
-	goal   : objectif
-	actual : réel du mois (dépenses du thème, ou mis de côté), à la date du jour pour le mois en cours
-	status : état
+	goal    : objectif
+	actual  : réel du mois (dépenses du domaine, ou mis de côté), à la date du jour pour le mois en cours
+	status  : état
+	details : dépenses du domaine par catégorie, de la plus forte à la plus faible ; vide pour l'épargne
 */
 data class MonthGoalView(
-	val goal   : MonthGoal,
-	val actual : Long,
-	val status : MonthGoalStatus
+	val goal    : MonthGoal,
+	val actual  : Long,
+	val status  : MonthGoalStatus,
+	val details : List<CategorySpend> = emptyList()
 )
 {
 	// Avancement : part de la cible consommée (dépenses) ou atteinte (épargne), en % (0 à 100, au-delà pour un dépassement).
@@ -99,24 +104,59 @@ data class MonthGoalView(
 	Objectifs d'un mois tirés du budget : pour chaque thème de dépenses prévu,
 	« au plus le total du thème » ; « mettre de côté au moins le total des
 	investissements prévus » s'il y en a. Identifiants stables d'un appel à
-	l'autre (mois et thème).
+	l'autre (mois et thème) ; date de fixation : le premier jour du mois, si
+	bien que deux appareils qui figent le même budget écrivent la même chose.
 	inBudget : budget prévisionnel
 	inData   : données (thèmes des lignes d'un ancien budget)
 	inMonth  : mois
-	inToday  : date de la confirmation
+	inToday  : date de la confirmation ; null : premier jour du mois
 */
 fun planMonth(
 	inBudget : Budget,
 	inData   : DataSet,
 	inMonth  : YearMonth,
-	inToday  : LocalDate
+	inToday  : LocalDate? = null
 ): MonthPlan
 {
 	val vView    = compareBudget(inBudget, inData, inMonth)							// budget rangé par thème
 	val vSpend   = vView.themes.filter { it.planned > 0 }.map { MonthGoal("$inMonth:${it.theme.name}", MonthGoalKind.SPENDING, it.planned, it.theme) }	// dépenses par thème
 	val vInvest  = inBudget.total(BudgetSection.INVESTMENT)								// investissements prévus
 	val vSave    = if (vInvest > 0) listOf(MonthGoal("$inMonth:EPARGNE", MonthGoalKind.SAVING, vInvest)) else emptyList()	// épargne du mois
-	return MonthPlan(inMonth.toString(), inToday.toString(), vSpend + vSave)
+	return MonthPlan(inMonth.toString(), (inToday ?: inMonth.atDay(1)).toString(), vSpend + vSave)
+}
+
+/*
+	Objectifs du mois en cours tirés du budget ; null si le budget ne prévoit
+	ni dépense ni investissement.
+	inBudget : budget
+	inData   : données de toute la famille
+	inToday  : date du jour
+*/
+fun currentMonthPlan(
+	inBudget : Budget,
+	inData   : DataSet,
+	inToday  : LocalDate
+): MonthPlan? = planMonth(inBudget, inData, YearMonth.from(inToday)).takeIf { it.goals.isNotEmpty() }
+
+/*
+	Objectifs de tous les mois : ceux figés des mois écoulés, puis ceux du
+	mois en cours tirés du budget (remplacent ceux déjà gardés pour ce mois) ;
+	mois du plus ancien au plus récent, mois à venir écartés.
+	inStored : objectifs gardés mois par mois
+	inBudget : budget
+	inData   : données de toute la famille
+	inToday  : date du jour
+*/
+fun monthPlans(
+	inStored : List<MonthPlan>,
+	inBudget : Budget,
+	inData   : DataSet,
+	inToday  : LocalDate
+): List<MonthPlan>
+{
+	val vMonth = YearMonth.from(inToday)												// mois en cours
+	val vPast  = inStored.filter { it.yearMonth.isBefore(vMonth) }						// mois écoulés, figés
+	return (vPast + listOfNotNull(currentMonthPlan(inBudget, inData, inToday))).sortedBy { it.month }
 }
 
 /*
@@ -129,28 +169,33 @@ fun Goals.withPlan(inPlan: MonthPlan): Goals =
 
 /*
 	Mis de côté dans un mois : virements nets des comptes Courant vers
-	l'épargne et la bourse (comme « Mis de côté » du tableau de bord).
-	inData  : données
-	inMonth : mois
+	l'épargne et la bourse (comme « Mis de côté » du tableau de bord), limités
+	aux comptes courants suivis par le budget.
+	inData   : données
+	inMonth  : mois
+	inBudget : budget (comptes suivis) ; par défaut, tous les comptes courants
 */
 fun monthSaved(
-	inData  : DataSet,
-	inMonth : YearMonth
+	inData   : DataSet,
+	inMonth  : YearMonth,
+	inBudget : Budget? = null
 ): Long
 {
 	val vLedger   = Ledger(inData.transactions)											// grand livre
 	val vById     = inData.accounts.associateBy { it.id }								// comptes par identifiant
 	val vExpenses = inData.categories.filter { it.kind == CategoryKind.EXPENSE }.map { it.id }.toSet()	// catégories de dépense
-	return -inData.accounts.filter { it.type == AccountType.CHECKING }.sumOf { vLedger.monthSummary(it, inMonth, vById, vExpenses).savings }
+	val vScope    = inBudget?.let { budgetScope(it, inData.accounts).accounts }			// comptes suivis ; null : tous
+	return -inData.accounts.filter { it.type == AccountType.CHECKING && (vScope == null || it.id in vScope) }.sumOf { vLedger.monthSummary(it, inMonth, vById, vExpenses).savings }
 }
 
 /*
-	Évalue les objectifs d'un mois sur les opérations : dépenses du thème (au
-	plus la cible) ou mis de côté (au moins la cible) ; le mois en cours est
-	arrêté à aujourd'hui (opérations à venir exclues).
+	Évalue les objectifs d'un mois sur les opérations des comptes suivis par
+	le budget, comptées en entier : dépenses du domaine (au plus la cible, avec
+	leur détail par catégorie) ou mis de côté (au moins la cible) ; le mois en
+	cours est arrêté à aujourd'hui (opérations à venir exclues).
 	inPlan   : objectifs du mois
-	inData   : données
-	inBudget : budget (comptes suivis en investissement, exclus du thème Crédit)
+	inData   : données de toute la famille
+	inBudget : budget (domaines, comptes suivis, comptes suivis en investissement)
 	inToday  : date du jour
 */
 fun evaluateMonth(
@@ -163,20 +208,21 @@ fun evaluateMonth(
 	val vMonth = inPlan.yearMonth																// mois des objectifs
 	val vPast  = vMonth.isBefore(YearMonth.from(inToday))									// mois écoulé
 	val vData  = inData.copy(transactions = inData.transactions.filter { !it.isUpcoming(inToday) })	// opérations passées
-	val vSpent = themeSpending(vData, vMonth, inBudget.trackedAccounts)						// dépenses par thème
-	val vSaved = monthSaved(vData, vMonth)													// mis de côté
+	val vSpent = themeDetails(vData, vMonth, inBudget)										// dépenses par domaine et catégorie
+	val vSaved = monthSaved(vData, vMonth, inBudget)										// mis de côté
 	return inPlan.goals.map { inGoal ->
 		when (inGoal.kind)
 		{
 			MonthGoalKind.SPENDING ->
 			{
-				val vActual = vSpent[inGoal.theme] ?: 0L									// dépenses du thème
+				val vDetail = vSpent[inGoal.theme].orEmpty()									// dépenses du domaine par catégorie
+				val vActual = vDetail.sumOf { it.amount }										// dépenses du domaine
 				MonthGoalView(inGoal, vActual, when
 				{
 					vActual > inGoal.target -> MonthGoalStatus.EXCEEDED
 					vPast                   -> MonthGoalStatus.KEPT
 					else                    -> MonthGoalStatus.IN_PROGRESS
-				})
+				}, vDetail)
 			}
 			MonthGoalKind.SAVING   -> MonthGoalView(inGoal, vSaved, when
 			{

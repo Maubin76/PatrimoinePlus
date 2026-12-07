@@ -87,20 +87,27 @@ import fr.maubin.patrimoineplus.desktop.ui.components.PageHeader
 import fr.maubin.patrimoineplus.ui.components.LemonButton
 import fr.maubin.patrimoineplus.ui.components.GhostPill
 import fr.maubin.patrimoineplus.ui.components.LemonPillButton
-import fr.maubin.patrimoineplus.ui.components.GhostButton
+import fr.maubin.patrimoineplus.ui.components.GhostButton
+import fr.maubin.patrimoineplus.ui.budget.budgetScope
+import fr.maubin.patrimoineplus.ui.budget.themeOfCategory
+import fr.maubin.patrimoineplus.domain.model.AccountType
+import fr.maubin.patrimoineplus.domain.model.CategoryKind
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
 
 private const val kNameWeight   = 2.4f											// largeur relative de la colonne du nom
 private const val kExportHeading = "Budget prévisionnel : cashflow mensuel"		// titre de l'image exportée
 private const val kAmountWeight = 1.2f											// largeur relative de la colonne du montant
 
 /*
-	Budget prévisionnel mensuel, page de planification : lignes libres
-	d'entrées, de dépenses (rangées par thème) et d'investissements, chiffres
-	clés et diagramme de cashflow ; le bandeau des objectifs fixe, pour le
-	mois choisi, les objectifs du mois suivis dans la page Objectifs. Le
-	budget, commun à toute la famille, est comparé au réel de toute la
-	famille et enregistré dans le fichier d'échange à chaque modification.
-	inSpace      : données de la vue (objectifs du mois)
+	Budget prévisionnel, page de planification d'un mois type qui
+	s'applique à chaque mois : lignes libres d'entrées, de dépenses (rangées
+	par domaine) et d'investissements, chiffres clés et diagramme de
+	cashflow ; comptes suivis (réel du budget et des objectifs du mois,
+	tirés automatiquement du budget) et domaine de chaque catégorie de
+	dépense. Le budget, commun à toute la famille, est enregistré dans le
+	fichier d'échange à chaque modification.
+	inSpace      : données de la vue (date du jour)
 	inController : contrôleur
 	inFamily     : données de toute la famille (réel comparé au budget)
 */
@@ -112,11 +119,10 @@ fun BudgetScreen(
 )
 {
 	val vBudget  by inController.budget.collectAsState()								// budget
-	var vMonth   by remember { mutableStateOf(YearMonth.from(inSpace.today)) }		// mois dont on fixe les objectifs
 	val vView    = remember(vBudget, inFamily) { compareBudget(vBudget, inFamily, YearMonth.from(inSpace.today)) }	// budget rangé par thème
 	val vMembers = remember(vBudget, inFamily) { investmentMembers(vBudget, inFamily.accounts, inFamily.profiles) }	// membre de chaque investissement (famille à plusieurs profils)
 	val vDiagram = remember(vView, vMembers) { cashFlow(vView, false, vMembers) }		// diagramme du budget
-	val vUpdate  = { inLines: List<BudgetLine> -> inController.setBudget(Budget(inLines)) }	// enregistre les lignes
+	val vUpdate  = { inLines: List<BudgetLine> -> inController.setBudgetLines(inLines) }	// enregistre les lignes (domaines et comptes suivis gardés)
 	val vPick    = LocalSavePicker.current													// choix du fichier de l'image
 	val vSet     by inController.settings.collectAsState()									// réglages (apparence proposée pour l'image)
 	val vDark    = vSet.appearance.isDark()													// mode sombre effectif
@@ -131,7 +137,7 @@ fun BudgetScreen(
 			inPrimary = { LemonButton("Nouvelle opération", inController::newOperation, inIcon = LineIcons.Plus) }
 		)
 		Box(Modifier.tourAnchor("budget.figures")) { Figures(vBudget) }
-		Box(Modifier.tourAnchor("budget.goals")) { MonthGoalsBar(vMonth, { vMonth = it }, inSpace, inController, vBudget) }
+		Box(Modifier.tourAnchor("budget.accounts")) { ScopeTile(vBudget, inFamily, inController) }
 		Tile(
 			inTitle    = "Cashflow",
 			inModifier = Modifier.tourAnchor("budget.cashflow"),
@@ -157,6 +163,7 @@ fun BudgetScreen(
 			)																				// entrées et investissements côte à côte
 		}
 		SectionTile(BudgetSection.EXPENSE, vView, vBudget, vUpdate)
+		Box(Modifier.tourAnchor("budget.domains")) { DomainsTile(vBudget, inFamily, inController) }
 	}
 	if (vExport)
 	{
@@ -381,48 +388,132 @@ private fun sectionAccent(inSection: BudgetSection): Color =
 	)
 
 /*
-	Bandeau des objectifs du mois choisi : « Fixer les objectifs » transforme
-	le cashflow prévu en objectifs du mois (dépenses par thème, épargne des
-	investissements prévus), suivis dans la page Objectifs ; un mois déjà fixé
-	peut être mis à jour ; un mois écoulé reste figé (historique).
-	inMonth      : mois choisi
-	inOnMonth    : change de mois (mois en cours ou suivant)
-	inSpace      : données
-	inController : contrôleur
+	Comptes suivis par le budget : le réel du budget et des objectifs du
+	mois vient de ces comptes, comptés en entier quelle que soit la vue. Une
+	pastille par compte courant (choisie : pleine) ; par défaut, les comptes
+	courants joints ; « Par défaut » revient à ce choix. Les objectifs du
+	mois sont tirés tout seuls du budget : un lien mène à leur suivi.
 	inBudget     : budget
+	inFamily     : données de toute la famille
+	inController : contrôleur
 */
 @Composable
-private fun MonthGoalsBar(
-	inMonth      : YearMonth,
-	inOnMonth    : (YearMonth) -> Unit,
-	inSpace      : WorkspaceState,
-	inController : DesktopController,
-	inBudget     : Budget
+private fun ScopeTile(
+	inBudget     : Budget,
+	inFamily     : DataSet,
+	inController : DesktopController
 )
 {
-	val vGoals  by inController.goals.collectAsState()									// objectifs
-	val vPlan   = vGoals.plan(inMonth)													// objectifs déjà fixés
-	val vPast   = inMonth.isBefore(YearMonth.from(inSpace.today))						// mois écoulé
-	val vEmpty  = inBudget.total(BudgetSection.EXPENSE) <= 0L && inBudget.total(BudgetSection.INVESTMENT) <= 0L	// rien à transformer en objectifs
-	Tile(inAccent = flowAccent(FlowAccent.MAIN)) {
-		Row(verticalAlignment = Alignment.CenterVertically) {
-			Column(Modifier.weight(1f)) {
-				val vName = monthTitle(inMonth).lowercase()										// mois, en minuscules
-				Text("Objectifs ${if (vName.first() in "aeiouyàâéèêîôû") "d’" else "de "}$vName", style = MaterialTheme.typography.titleMedium)
-				val vState = when
-				{
-					vPlan != null -> "Fixés le ${formatFrenchDate(LocalDate.parse(vPlan.confirmed))} : ${vPlan.goals.size} objectif(s), suivis dans la page Objectifs." + if (vPast) "" else " Mettez-les à jour si le budget a changé."
-					vPast         -> "Mois écoulé : aucun objectif n’avait été fixé."
-					vEmpty        -> "Ajoutez des dépenses ou des investissements au budget pour en faire les objectifs du mois."
-					else          -> null
-				}																		// état du mois ; rien à dire avant de fixer les objectifs
-				vState?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+	val vScope    = budgetScope(inBudget, inFamily.accounts)								// comptes suivis
+	val vAccounts = inFamily.accounts.filter { (it.type == AccountType.CHECKING && !it.archived) || it.id in vScope.accounts.orEmpty() }.sortedBy { it.sortOrder }	// comptes proposés
+	val vToggle   = { inId: String ->
+		val vNow  = vScope.accounts.orEmpty()												// comptes suivis
+		val vNext = if (inId in vNow) vNow - inId else vNow + inId							// comptes après le clic
+		inController.setBudgetAccounts(vAccounts.map { it.id }.filter { it in vNext })
+	}																					// ajoute ou retire un compte
+	Tile(
+		inTitle  = "Comptes suivis",
+		inAction = {
+			if (vScope.chosen) TextButton(onClick = { inController.setBudgetAccounts(emptyList()) }) { Text("Par défaut") }
+			TextButton(onClick = { inController.show(Screen.GOALS) }) { Text("Voir les objectifs du mois") }
+		}
+	) {
+		Text(
+			when
+			{
+				vScope.chosen           -> "Le réel du budget et les objectifs du mois, tirés tout seuls de ce budget, viennent des comptes choisis, comptés en entier quelle que soit la vue."
+				vScope.accounts != null -> "Par défaut, les comptes courants joints. Le réel du budget et les objectifs du mois, tirés tout seuls de ce budget, en viennent, comptés en entier quelle que soit la vue."
+				else                    -> "Aucun compte joint : tous les comptes sont suivis. Choisissez les comptes du budget du foyer ; les objectifs du mois, tirés tout seuls de ce budget, en viendront."
+			},
+			style = MaterialTheme.typography.bodyMedium,
+			color = MaterialTheme.colorScheme.onSurfaceVariant
+		)
+		Spacer(Modifier.height(12.dp))
+		FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+			vAccounts.forEach { inAccount ->
+				val vOn = vScope.accounts?.contains(inAccount.id) == true					// compte suivi
+				GhostPill(
+					inLabel    = inAccount.name,
+					inOnClick  = { vToggle(inAccount.id) },
+					inModifier = Modifier.semantics { contentDescription = (if (vOn) "Ne plus suivre " else "Suivre ") + inAccount.name },
+					inIcon     = if (vOn) LineIcons.Check else null,
+					inSelected = vOn
+				)
 			}
-			Spacer(Modifier.width(16.dp))
-			Box(Modifier.width(260.dp)) { MonthSwitcher(inMonth, YearMonth.from(inSpace.today), YearMonth.from(inSpace.today).plusMonths(1), inOnMonth) }
-			Spacer(Modifier.width(8.dp))
-			if (vPlan != null) TextButton(onClick = { inController.show(Screen.GOALS) }) { Text("Voir les objectifs") }
-			if (!vPast) GhostButton(onClick = { inController.confirmMonthGoals(inMonth) }, enabled = !vEmpty) { Text(if (vPlan == null) "Fixer les objectifs du mois" else "Mettre à jour") }
+		}
+	}
+}
+
+/*
+	Domaines des catégories de dépense : chaque catégorie compte dans un
+	domaine du budget (réel des domaines, objectifs du mois) ; par défaut,
+	celui tiré de son nom. Une ligne par catégorie (non archivée), sur deux
+	colonnes, avec un menu pour changer son domaine ; un domaine choisi est
+	marqué « choisi ».
+	inBudget     : budget
+	inFamily     : données de toute la famille
+	inController : contrôleur
+*/
+@Composable
+private fun DomainsTile(
+	inBudget     : Budget,
+	inFamily     : DataSet,
+	inController : DesktopController
+)
+{
+	val vCategories = inFamily.categories.filter { it.kind == CategoryKind.EXPENSE && !it.archived }.sortedBy { it.sortOrder }	// catégories de dépense
+	Tile(inTitle = "Domaines des catégories") {
+		Text("Chaque catégorie de dépense compte dans un domaine du budget ; par défaut, celui que suggère son nom.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+		Spacer(Modifier.height(8.dp))
+		if (vCategories.isEmpty()) Hint("Aucune catégorie de dépense.")
+		Row(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.Top) {
+			vCategories.chunked((vCategories.size + 1) / 2).forEach { inColumn ->
+				Column(Modifier.weight(1f)) {
+					inColumn.forEach { inCategory -> DomainRow(inCategory.id, inCategory.name, inBudget, inController) }
+				}
+			}
+		}
+	}
+}
+
+/*
+	Ligne d'une catégorie : son nom et son domaine dans une pastille qui ouvre
+	le menu des domaines.
+	inId         : catégorie
+	inName       : nom de la catégorie
+	inBudget     : budget (domaines choisis)
+	inController : contrôleur
+*/
+@Composable
+private fun DomainRow(
+	inId         : String,
+	inName       : String,
+	inBudget     : Budget,
+	inController : DesktopController
+)
+{
+	var vMenu   by remember { mutableStateOf(false) }										// menu ouvert
+	val vTheme  = inBudget.themeOf(inId, inName)											// domaine de la catégorie
+	val vChosen = inId in inBudget.domains													// domaine choisi (et non tiré du nom)
+	Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+		Text(inName, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(end = 12.dp))
+		if (vChosen) Text("choisi", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
+		Box {
+			GhostPill(vTheme.label, { vMenu = true }, Modifier.semantics { contentDescription = "Domaine de $inName : ${vTheme.label}" }, LineIcons.ChevronDown)
+			DropdownMenu(expanded = vMenu, onDismissRequest = { vMenu = false }) {
+				ExpenseTheme.entries.forEach { inTheme ->
+					DropdownMenuItem(
+						text        = { Text(inTheme.label) },
+						onClick     = { vMenu = false; inController.setBudgetDomain(inId, inTheme) },
+						leadingIcon = { if (inTheme == vTheme) Icon(LineIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp)) else Spacer(Modifier.size(16.dp)) }
+					)
+				}
+				if (vChosen)
+				{
+					HorizontalDivider()
+					DropdownMenuItem(text = { Text("D’après son nom (${themeOfCategory(inName).label})") }, onClick = { vMenu = false; inController.setBudgetDomain(inId, null) })
+				}
+			}
 		}
 	}
 }

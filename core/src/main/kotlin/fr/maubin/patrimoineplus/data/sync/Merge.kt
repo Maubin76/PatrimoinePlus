@@ -99,7 +99,9 @@ fun mergeBackups(
 		themes       = vMerger.list("themes", "Thème", { it.themes }, { it.id }, { it.name }, { it.colors.joinToString(" ") }),
 		budget       = vMerger.list("budget", "Ligne du budget", { it.budget }, { it.id }, { it.name.ifBlank { "Ligne sans nom" } }, vNames::budget),
 		goals        = vMerger.list("objectifs", "Objectif", { it.goals }, { it.scope + "/" + it.id }, { it.title }, vNames::goal),
-		monthGoals   = vMerger.list("mois", "Objectifs du mois", { months(it.monthGoals) }, { it.key }, { "Objectifs de ${it.key.substringAfter('/')}" }, { inPlan -> "Fixés le ${inPlan.rows.first().confirmed}, ${inPlan.rows.count { it.kind != null }} objectif(s)" }).flatMap { it.rows }
+		monthGoals   = vMerger.list("mois", "Objectifs du mois", { months(it.monthGoals) }, { it.key }, { "Objectifs de ${it.key.substringAfter('/')}" }, { inPlan -> "Fixés le ${inPlan.rows.first().confirmed}, ${inPlan.rows.count { it.kind != null }} objectif(s)" }).flatMap { it.rows },
+		budgetDomains  = vMerger.list("domaines", "Domaine du budget", { it.budgetDomains }, { it.categoryId }, { "Domaine de ${vNames.categoryName(it.categoryId)}" }, { it.theme }),
+		budgetAccounts = vMerger.list("comptes-budget", "Compte suivi par le budget", { it.budgetAccounts }, { it.accountId }, { vNames.accountName(it.accountId) }, { "Suivi par le budget" })
 	)																					// fusion sans les rétablissements
 	val vRestored = mutableListOf<String>()												// éléments rétablis
 	val vJoined   = vFile.copy(history = joinHistory(inMine.history, inTheirs.history), devices = joinDevices(inMine.devices, inTheirs.devices))	// historiques et couples réunis
@@ -279,6 +281,12 @@ private class Names(
 		inId : identifiant
 	*/
 	fun accountName(inId: String): String = fAccounts[inId] ?: "compte supprimé"
+
+	/*
+		Nom d'une catégorie.
+		inId : identifiant
+	*/
+	fun categoryName(inId: String): String = fCats[inId] ?: "catégorie supprimée"
 
 	/*
 		Nom d'un actif.

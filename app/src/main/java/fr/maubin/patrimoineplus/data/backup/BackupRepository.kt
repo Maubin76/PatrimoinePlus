@@ -81,7 +81,8 @@ class BackupRepository @Inject constructor(
 				loans        = inDb.planningDao().loans().map { it.toDomain().toDto() }
 			).let { inFile ->
 				val vPlans = fDao.plans()?.let(::decodePlans) ?: return@let inFile				// budget et objectifs du PC, gardés tels quels
-				inFile.copy(budget = vPlans.budget, goals = vPlans.goals, monthGoals = vPlans.monthGoals, history = vPlans.history, devices = vPlans.devices)
+				inFile.copy(budget = vPlans.budget, goals = vPlans.goals, monthGoals = vPlans.monthGoals, history = vPlans.history, devices = vPlans.devices,
+					budgetDomains = vPlans.budgetDomains, budgetAccounts = vPlans.budgetAccounts)
 			}.withProfiles()														// base d'avant les profils : profil « Moi »
 		}
 

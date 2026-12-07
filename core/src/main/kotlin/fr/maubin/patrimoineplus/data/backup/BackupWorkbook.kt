@@ -86,6 +86,9 @@ private const val kSheetGoals      = "Objectifs"									// onglet des objectifs
 private const val kSheetMonthGoals = "Objectifs du mois"							// onglet des objectifs fixés mois par mois (format 8)
 private const val kSheetHistory    = "Historique"									// onglet des dernières modifications (format 9)
 private const val kSheetDevices    = "Appareils"									// onglet des couples d'appareils appairés (format 9)
+private const val kSheetDomains    = "Domaines du budget"							// onglet des domaines choisis des catégories (format 10)
+private const val kSheetBudgetAcc  = "Comptes du budget"							// onglet des comptes suivis par le budget (format 10)
+private const val kDomain          = "Domaine"										// domaine du budget d'une catégorie
 private const val kPcName         = "PC"											// nom du PC
 private const val kPhoneName      = "Téléphone"									// nom du téléphone
 private const val kPairedAt       = "Appairés le"								// date de l'appairage
@@ -359,6 +362,18 @@ internal fun backupSheets(inFile: BackupFile): List<Sheet>
 					techText(inRow.id.orEmpty()), techText(inRow.scope)
 				)
 			}
+		),
+		Sheet(
+			kSheetDomains,
+			listOf(Column(kCategory, 28.0), Column(kDomain, 20.0)) + tech(kCategoryId),
+			inFile.budgetDomains.map { inRow ->
+				listOf(text(vCategories[inRow.categoryId]?.name.orEmpty()), text(ExpenseTheme.valueOf(inRow.theme).label), techText(inRow.categoryId))
+			}
+		),
+		Sheet(
+			kSheetBudgetAcc,
+			listOf(Column(kAccount, 28.0)) + tech(kAccountId),
+			inFile.budgetAccounts.map { inRow -> listOf(text(vAccounts[inRow.accountId]?.name.orEmpty()), techText(inRow.accountId)) }
 		),
 		Sheet(
 			kSheetHistory,
@@ -670,6 +685,10 @@ internal fun backupFromSheets(inSheets: List<ReadSheet>): BackupFile
 				theme     = inRow.opt(kTheme)?.let { enumName(it, ExpenseTheme.entries.map { inTheme -> inTheme.name to inTheme.label }) }
 			)
 		},
+		budgetDomains  = vByName[kSheetDomains]?.also { requireColumns(it, kDomain, kCategoryId) }?.rows.orEmpty().map { inRow ->
+			BudgetDomainDto(inRow.req(kCategoryId), enumName(inRow.req(kDomain), ExpenseTheme.entries.map { inTheme -> inTheme.name to inTheme.label }))
+		},
+		budgetAccounts = vByName[kSheetBudgetAcc]?.also { requireColumns(it, kAccountId) }?.rows.orEmpty().map { inRow -> BudgetAccountDto(inRow.req(kAccountId)) },
 		history      = vByName[kSheetHistory]?.also { requireColumns(it, kDeviceId, kInstant) }?.rows.orEmpty().map { inRow ->
 			HistoryDto(inRow.req(kDeviceId), inRow[kDevice].orEmpty(), decimal(inRow.req(kInstant)).toLong(), inRow[kChanges].orEmpty())
 		},

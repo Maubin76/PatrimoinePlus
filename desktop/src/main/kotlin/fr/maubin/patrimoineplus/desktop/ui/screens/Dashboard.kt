@@ -102,7 +102,8 @@ import fr.maubin.patrimoineplus.ui.analysis.buildMonthDays
 import fr.maubin.patrimoineplus.ui.theme.kLemon
 import fr.maubin.patrimoineplus.ui.components.GhostButton
 import fr.maubin.patrimoineplus.ui.components.BalanceChart
-import fr.maubin.patrimoineplus.ui.components.monthTitle
+import fr.maubin.patrimoineplus.ui.components.monthTitle
+import fr.maubin.patrimoineplus.ui.goals.currentMonthPlan
 
 private val kShortDay  = DateTimeFormatter.ofPattern("d MMM", Locale.FRANCE)		// date courte
 private val kRowGap    = 20.dp															// écart entre les panneaux
@@ -266,10 +267,11 @@ private fun MonthGoalsPanel(
 )
 {
 	val vGoals  by inController.goals.collectAsState()									// objectifs de la vue
-	val vBudget by inController.budget.collectAsState()									// budget (comptes suivis)
-	val vPlan   = vGoals.plan(YearMonth.from(inSpace.today))							// objectifs du mois en cours
-	val vLines  = remember(vGoals, vPlan, inSpace.data, vBudget, inSpace.today) {
-		val vMonth = vPlan?.let { evaluateMonth(it, inSpace.data, vBudget, inSpace.today) }.orEmpty()	// objectifs du mois évalués
+	val vBudget by inController.budget.collectAsState()									// budget (domaines, comptes suivis)
+	val vWork   by inController.workspace.collectAsState()								// données de toute la famille
+	val vPlan   = remember(vBudget, vWork.data, inSpace.today) { currentMonthPlan(vBudget, vWork.data, inSpace.today) }	// objectifs du mois en cours, tirés du budget
+	val vLines  = remember(vGoals, vPlan, inSpace.data, vWork.data, vBudget, inSpace.today) {
+		val vMonth = vPlan?.let { evaluateMonth(it, vWork.data, vBudget, inSpace.today) }.orEmpty()	// objectifs du mois évalués
 		if (vMonth.isNotEmpty()) vMonth.map { GoalLine(it.goal.label, it.success, it.status == MonthGoalStatus.EXCEEDED || it.status == MonthGoalStatus.MISSED, it.percent) }
 		else evaluateGoals(vGoals, inSpace.data, inSpace.today).map { inView ->
 			GoalLine(inView.goal.title, inView.status == GoalStatus.REACHED || inView.status == GoalStatus.DONE, inView.status == GoalStatus.OVERDUE, if (inView.goal.kind.numeric) inView.progress else null)
@@ -284,7 +286,7 @@ private fun MonthGoalsPanel(
 	) {
 		if (vLines.isEmpty())
 		{
-			Text("Pas encore d’objectifs : fixez ceux du mois depuis votre budget, ou un objectif de patrimoine ; ils se suivent ici tout seuls.", style = MaterialTheme.typography.bodyMedium, color = vMuted)
+			Text("Pas encore d’objectifs : préparez votre budget, ou fixez un objectif de patrimoine ; ils se suivent ici tout seuls.", style = MaterialTheme.typography.bodyMedium, color = vMuted)
 			Spacer(Modifier.height(16.dp))
 			GhostPill("Aller au budget", { inController.show(Screen.BUDGET) }, inIcon = LineIcons.Wallet)
 			return@Tile
