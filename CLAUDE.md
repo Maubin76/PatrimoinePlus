@@ -294,9 +294,12 @@ Style unique, commun au téléphone et au PC, en clair ou en sombre (détail :
   **tuiles** (`SettingsSection`), visites guidées (`tourAnchor`).
 - Téléphone : pager horizontal à 4 onglets, pilule de navigation flottante
   (`AppFrame.kt`), bouton citron de saisie.
-- Logo à plat (`Logo.kt`, icône Android vectorielle, `desktop/src/main/resources/icone.png`,
-  `desktop/icons/patrimoineplus.ico`). Attention : `doc/images/logo.png` du
-  README est encore l'ancien logo violet.
+- Logo « ombre longue » : carte bancaire crème inclinée, puce et ligne du
+  numéro en creux, ombre plate à 45°, sur violet désaturé `#3C2E60`. Toutes
+  les icônes (Android vectorielles, `desktop/src/main/resources/icone.png`,
+  `desktop/icons/patrimoineplus.ico`, `doc/images/logo.png`) sont produites
+  par `python ci/icone.py` ; `Logo.kt` dessine la même géométrie (garder
+  les constantes identiques).
 
 Avant de toucher à l'interface : vérifier sur **captures** (§ 8), jamais en
 pilotant la fenêtre.
@@ -446,4 +449,4 @@ Après une release : `git pull --ff-only` sur `main`.
 - La CI construit sous Linux et Windows : ne pas dépendre de chemins Windows
   dans le code partagé, ni de la langue ou du fuseau système.
 - Reste à faire connu : voir `doc/DEVELOPPEMENT.md` § Reste à faire
-  (`DESIGN.md` à réécrire, logo du README, job émulateur de la CI).
+  (`DESIGN.md` à réécrire, job émulateur de la CI).

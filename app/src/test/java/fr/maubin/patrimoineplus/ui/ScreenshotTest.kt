@@ -138,15 +138,15 @@ class ScreenshotTest
 	}
 
 	/*
-		Animation du lancement, image par image : une carte seule (relais de
-		l'écran de démarrage système), carte de derrière qui glisse, dessins,
-		cadre qui se trace, tuile remplie, logo qui remonte, écran posé avec
-		verrou ; puis écran sans verrou, en sombre.
+		Animation du lancement, image par image : tuile et carte sans ombre
+		(relais de l'écran de démarrage système), ombre qui s'allonge, logo
+		complet, logo qui remonte, écran posé avec verrou ; puis écran sans
+		verrou, en sombre.
 	*/
 	@Test
 	fun launchSequence()
 	{
-		listOf(0f to "1-debut", 0.15f to "2-cartes", 0.3f to "3-dessins", 0.45f to "4-cadre", 0.58f to "5-tuile", 0.74f to "6-remontee", 1f to "7-pose").forEach { (inProgress, inName) ->
+		listOf(0f to "1-debut", 0.12f to "2-ombre", 0.5f to "3-logo", 0.74f to "4-remontee", 1f to "5-pose").forEach { (inProgress, inName) ->
 			captureRoboImage("$kOutDir/lancement-$inName.png") {
 				Themed(inDarkTheme = false) { LockContent(inProgress, inAuth = true, inMessage = null, inOnUnlock = {}) }
 			}

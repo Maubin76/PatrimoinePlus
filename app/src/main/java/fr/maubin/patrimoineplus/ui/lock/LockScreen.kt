@@ -52,11 +52,10 @@ private const val kFinalLogoDp   = 104f												// côté du logo sur l'écra
 private val kEase                = CubicBezierEasing(0.2f, 0f, 0f, 1f)			// courbe « accentuée » de Material
 
 /*
-	Écran de connexion. Au lancement, il s'ouvre sur l'animation du logo : une
-	carte seule (les deux, superposées), puis celle de derrière glisse en
-	s'inclinant, la puce, la courbe et le « + » apparaissent, le cadre se trace
-	et la tuile se remplit ; enfin le logo remonte à sa place et le nom et le
-	bouton apparaissent. Ensuite (retour
+	Écran de connexion. Au lancement, il s'ouvre sur l'animation du logo : la
+	tuile et la carte (comme l'écran de démarrage système), puis l'ombre longue
+	s'allonge à 45° jusqu'au bord ; enfin le logo remonte à sa place et le nom
+	et le bouton apparaissent. Ensuite (retour
 	après une minute), il s'affiche directement. L'authentification ne se lance
 	qu'au toucher du bouton ; l'animation est sautée si les animations du
 	téléphone sont désactivées.
@@ -98,8 +97,8 @@ fun LockScreen(
 }
 
 /*
-	Contenu de l'écran de connexion à un instant de l'animation (0 : une carte
-	seule, centrée en grand, comme l'écran de démarrage système ; 1 :
+	Contenu de l'écran de connexion à un instant de l'animation (0 : tuile et
+	carte sans ombre, centrées en grand, comme l'écran de démarrage système ; 1 :
 	écran posé). Sans état : sert aussi aux captures.
 	inProgress : avancement, de 0 à 1
 	inAuth     : vrai si le verrou est activé
@@ -116,7 +115,7 @@ fun LockContent(
 	inOnReady  : () -> Unit = {}
 )
 {
-	val vBuild    = phase(inProgress, 0.03f, 0.62f)								// construction du logo (ses étapes ont leur propre courbe)
+	val vBuild    = phase(inProgress, 0.03f, 0.62f)								// construction du logo : allongement de l'ombre (avec sa propre courbe)
 	val vMove     = kEase.transform(phase(inProgress, 0.62f, 0.86f))				// remontée du logo
 	val vReveal   = kEase.transform(phase(inProgress, 0.74f, 1f))				// apparition du texte et du bouton
 	var vRoot     by remember { mutableStateOf<Offset?>(null) }				// centre de l'écran

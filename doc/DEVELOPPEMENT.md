@@ -246,10 +246,15 @@ style, en clair ou en sombre.
   neutres) ; parts, comptes et compteurs en texte discret ; variations en
   pastille verte ou rouge (`DeltaPill`) ; états en étiquette (`StatusChip`) ;
   menu « … » des panneaux (`MoreMenu`).
-- Logo à plat (`ui/components/Logo.kt`, icône Android, `icone.png` et
-  `icons/patrimoineplus.ico` du PC) : tuile à l'encre, carte de derrière
-  jaune citron, carte de devant blanc cassé avec puce et courbe à l'encre,
-  « + » jaune ; sans dégradé ni reflet.
+- Logo « ombre longue » (`ui/components/Logo.kt`, icônes Android, `icone.png`
+  et `icons/patrimoineplus.ico` du PC, `doc/images/logo.png`) : trois aplats,
+  carte bancaire crème `#F4F2EE` inclinée de 12°, puce et ligne du numéro en
+  creux, ombre plate à 45° `#302749` jusqu'au bord, sur un violet désaturé
+  `#3C2E60` (teinte de `#AFA4CE`, luminosité 28 %) ; sans dégradé, contour
+  ni reflet. Toutes les icônes sont produites par `python ci/icone.py`
+  (rendu par Edge sans fenêtre, sous Windows ; image de référence
+  `doc/images/icone-ombre-longue.png` et `.svg`) ; `Logo.kt` dessine la même
+  géométrie (constantes à garder identiques).
 - Mouvement : survol par changement de surface, léger enfoncement au clic,
   nombres qui roulent ; plus de halo qui respire autour des visites
   guidées. Restent, à la demande de l'utilisateur, le flottement du schéma
@@ -334,12 +339,12 @@ style, en clair ou en sombre.
   catégories ; réapparaît après « Tout effacer » (debug).
 - Mode discret : l'œil de la barre du haut ou le réglage masque tous les
   montants ; mémorisé en DataStore.
-- Icône : deux cartes de comptes en verre violet, puce et courbe de hausse sur
-  celle de devant, et un « + », sur une tuile noire aux halos violet et bleu
-  nuit (verre sombre ; `res/drawable/ic_launcher_*.xml`, vectorielle) ; version
-  monochrome pour les icônes à thème d'Android 13 et plus. Dans l'appli, le
-  logo (`ui/components/Logo.kt`, partagé avec le PC) prend la déclinaison verre
-  sombre ou verre clair (tuile lavande, « + » violet) selon le thème choisi.
+- Icône « ombre longue » : carte bancaire crème inclinée, puce et ligne du
+  numéro en creux, ombre à 45° sur violet désaturé (`res/drawable/ic_launcher_*.xml`,
+  vectorielle, produite par `ci/icone.py`, carte dans le cercle central de
+  66 %) ; version monochrome (carte seule, détails évidés) pour les icônes à
+  thème d'Android 13 et plus. Dans l'appli, le logo (`ui/components/Logo.kt`,
+  partagé avec le PC) est le même en clair et en sombre.
 - Contexte de conception : `PRODUCT.md`, `DESIGN.md` et `.impeccable/`.
 
 Captures de relecture : `./gradlew :app:recordRoborazziDebug` écrit les PNG
@@ -948,15 +953,13 @@ Les comptes Bourse se valorisent seuls : il suffit de saisir les ordres.
 
 ## Lancement et verrou
 
-- **Lancement** : l'écran de démarrage système montre une carte de verre
-  seule, sans tuile (`res/drawable/splash_logo.xml`, bibliothèque
+- **Lancement** : l'écran de démarrage système montre la tuile violette et
+  la carte, sans ombre (`res/drawable/splash_logo.xml`, bibliothèque
   `core-splashscreen`) ;
   l'animation Compose prend le relais au même endroit et à la même taille
   (l'écran système reste affiché jusqu'à ce que le logo soit mesuré, 1,5 s au
-  plus) : c'étaient deux cartes superposées, celle de derrière glisse en haut
-  à droite en s'inclinant, la puce, la courbe et le « + » apparaissent, le
-  cadre se trace dans le sens des aiguilles d'une montre et la tuile se
-  remplit ; puis le logo remonte et le nom et le bouton apparaissent
+  plus) : l'ombre longue s'allonge à 45° jusqu'au bord de la tuile ; puis
+  le logo remonte et le nom et le bouton apparaissent
   (≈ 1,9 s, `ui/lock/LockScreen.kt`, étapes dans `ui/components/Logo.kt`). Animation sautée si les animations du téléphone
   sont désactivées.
 - **Écran de connexion** : toujours franchi au lancement. Avec le verrou, le

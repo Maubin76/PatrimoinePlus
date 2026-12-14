@@ -11,7 +11,6 @@ import fr.maubin.patrimoineplus.ui.components.PatrimoineLogo
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -19,10 +18,9 @@ import javax.imageio.ImageIO
 import kotlin.math.abs
 
 /*
-	Logo « cartes de comptes » : déclinaisons sombre et clair, arrivée de la
-	carte de devant, et icône du PC (icone.png) fidèle au logo dessiné.
-	Captures logo-*.png ; logo-icone-1024.png sert à refaire icone.png et
-	l'icône Windows.
+	Logo « ombre longue » (carte bancaire crème sur violet) : construction de
+	l'ombre, et icône du PC (icone.png, produite par ci/icone.py) fidèle au
+	logo dessiné. Captures logo-*.png.
 */
 class LogoTest
 {
@@ -61,39 +59,36 @@ class LogoTest
 	}
 
 	/*
-		Planche des deux déclinaisons à cinq instants de la construction, et
-		rendu de l'icône en grand. Au départ (comme l'écran de démarrage) : une
-		carte seule, sans tuile ni carte de derrière visible ; à la fin : tuile
-		pleine, coins transparents.
+		Planche de la construction à cinq instants, et rendu de l'icône en
+		grand. Au départ (comme l'écran de démarrage) : tuile et carte, sans
+		ombre ; à la fin : l'ombre à 45° jusqu'au bord, coins transparents.
 	*/
 	@Test
-	fun variants()
+	fun construction()
 	{
-		listOf(true to "sombre", false to "clair").forEach { (inDark, inName) ->
-			save(render(5 * 220 + 60, 240) {
-				Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-					listOf(0f, 0.25f, 0.5f, 0.75f, 1f).forEach { PatrimoineLogo(220.dp, it, inDark) }
-				}
-			}, "logo-$inName")
-		}
-		val vIcon   = ImageIO.read(save(render(1024, 1024) { PatrimoineLogo(1024.dp, 1f, true) }, "logo-icone-1024"))	// icône en grand
-		val vStart  = ImageIO.read(save(render(1024, 1024) { PatrimoineLogo(1024.dp, 0f, true) }, "logo-depart"))	// départ : une carte seule
+		save(render(5 * 220 + 60, 240) {
+			Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+				listOf(0f, 0.25f, 0.5f, 0.75f, 1f).forEach { PatrimoineLogo(220.dp, it) }
+			}
+		}, "logo-construction")
+		val vIcon  = ImageIO.read(save(render(1024, 1024) { PatrimoineLogo(1024.dp) }, "logo-icone-1024"))	// icône en grand
+		val vStart = ImageIO.read(save(render(1024, 1024) { PatrimoineLogo(1024.dp, 0f) }, "logo-depart"))	// départ : sans ombre
 		assertEquals(0, vIcon.getRGB(2, 2) ushr 24)										// coins transparents
-		assertEquals(255, vIcon.getRGB(512, 80) ushr 24)								// tuile pleine à la fin
-		assertEquals(0, vStart.getRGB(512, 80) ushr 24)								// pas de tuile au départ
-		assertEquals(0, vStart.getRGB(700, 320) ushr 24)								// carte de derrière invisible au départ
-		assertNotEquals(0, vIcon.getRGB(700, 320) ushr 24)
-		assertTrue((vStart.getRGB(512, 640) and 0xFF) > 150)							// violet de la carte de devant, dès le départ
+		assertEquals(0xFF3C2E60.toInt(), vStart.getRGB(512, 80))						// tuile violette dès le départ
+		assertEquals(0xFFF4F2EE.toInt(), vStart.getRGB(481, 497))						// carte crème dès le départ
+		assertEquals(0xFF3C2E60.toInt(), vStart.getRGB(819, 870))						// pas d'ombre au départ
+		assertEquals(0xFF302749.toInt(), vIcon.getRGB(819, 870))						// ombre à la fin, en bas à droite
+		assertEquals(0xFF3C2E60.toInt(), vIcon.getRGB(200, 900))						// rien en bas à gauche
 	}
 
 	/*
-		L'icône du PC (icone.png, 256 px) reprend le logo dessiné en verre
-		sombre : écart moyen de moins de 6 niveaux par canal.
+		L'icône du PC (icone.png, 256 px, produite par ci/icone.py) reprend le
+		logo dessiné : écart moyen de moins de 6 niveaux par canal.
 	*/
 	@Test
 	fun desktopIconMatchesLogo()
 	{
-		val vDrawn = ImageIO.read(save(render(256, 256) { PatrimoineLogo(256.dp, 1f, true) }, "logo-icone-256"))	// logo dessiné
+		val vDrawn = ImageIO.read(save(render(256, 256) { PatrimoineLogo(256.dp) }, "logo-icone-256"))	// logo dessiné
 		val vShip  = ImageIO.read(checkNotNull(javaClass.classLoader.getResourceAsStream("icone.png")))	// icône livrée
 		var vGap   = 0L																	// somme des écarts
 		for (inY in 0 until 256) for (inX in 0 until 256)
