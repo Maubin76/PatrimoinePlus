@@ -744,7 +744,10 @@ bord** de pilotage plutôt qu'une suite d'écrans.
   cours suit le budget : à chaque modification, à l'ouverture et au
   changement de jour, le PC garde ses objectifs avec ceux de la famille
   (`withCurrentMonthPlan`, date du premier du mois : deux PC écrivent la même
-  chose) ; à la fin du mois ils restent figés. Communs à toute la famille,
+  chose) ; à la fin du mois ils restent figés. Les mois figés avec les
+  anciens thèmes sont relus par groupe à l'affichage (`byGroup` : Logement
+  et Crédit ne font plus qu'un objectif Charges fixes, cibles additionnées ;
+  le fichier n'est pas modifié). Communs à toute la famille,
   rangés dans le fichier d'échange (format 8, onglets Objectifs et Objectifs
   du mois, colonne « ID vue » : « * » ; les objectifs globaux restent
   propres à chaque vue ; les anciens objectifs du mois fixés par profil sont

@@ -21,7 +21,12 @@ import fr.maubin.patrimoineplus.ui.budget.normalized
 import fr.maubin.patrimoineplus.ui.budget.sameName
 import fr.maubin.patrimoineplus.ui.budget.themeDetails
 import fr.maubin.patrimoineplus.ui.goals.currentMonthPlan
+import fr.maubin.patrimoineplus.ui.goals.MonthGoal
+import fr.maubin.patrimoineplus.ui.goals.MonthGoalKind
+import fr.maubin.patrimoineplus.ui.goals.MonthPlan
+import fr.maubin.patrimoineplus.ui.goals.byGroup
 import fr.maubin.patrimoineplus.ui.goals.evaluateMonth
+import fr.maubin.patrimoineplus.ui.goals.monthPlans
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -90,6 +95,27 @@ class BudgetGroupsTest
 		val vDetails = themeDetails(DataSet(listOf(kChecking), kCats, emptyList(), emptyList(), emptyList(), emptyList()), YearMonth.of(2026, 12), vBudget)	// rien de dépensé
 		assertEquals(listOf("Capital remboursé" to eur(400.0)), vDetails.getValue(ExpenseTheme.FIXED).map { it.name to it.planned })
 		assertEquals(listOf("Alimentation" to eur(320.0)), vDetails.getValue(ExpenseTheme.LIVING).map { it.name to it.planned })
+	}
+
+	/*
+		Objectifs d'un mois écoulé figés avec les anciens thèmes : Logement et
+		Crédit tombent tous deux dans Charges fixes et n'en font plus qu'un, de
+		cible la somme des deux (sinon chacun serait comparé à toutes les
+		charges fixes et paraîtrait dépassé) ; un mois sans doublon est inchangé.
+	*/
+	@Test
+	fun pastGoalsByGroup()
+	{
+		val vOld    = MonthPlan("2026-09", "2026-09-01", listOf(
+			MonthGoal("2026-09:DAILY", MonthGoalKind.SPENDING, eur(450.0), expenseThemeOf("DAILY")),
+			MonthGoal("2026-09:HOUSING", MonthGoalKind.SPENDING, eur(900.0), expenseThemeOf("HOUSING")),
+			MonthGoal("2026-09:CREDIT", MonthGoalKind.SPENDING, eur(650.0), expenseThemeOf("CREDIT")),
+			MonthGoal("2026-09:EPARGNE", MonthGoalKind.SAVING, eur(200.0))
+		))																						// objectifs figés de septembre
+		val vPlan   = monthPlans(listOf(vOld), Budget(), DataSet(listOf(kChecking), kCats, emptyList(), emptyList(), emptyList(), emptyList()), kToday).single()	// relus par groupe
+		assertEquals(listOf("2026-09:FIXED" to eur(1_550.0), "2026-09:DAILY" to eur(450.0), "2026-09:EPARGNE" to eur(200.0)), vPlan.goals.map { it.id to it.target })
+		assertEquals(listOf("Charges fixes", "Vie courante", "Investissements"), vPlan.goals.map { it.label })
+		assertEquals(vPlan, vPlan.byGroup())
 	}
 
 	/*

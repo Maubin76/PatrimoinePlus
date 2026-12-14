@@ -155,8 +155,25 @@ fun monthPlans(
 ): List<MonthPlan>
 {
 	val vMonth = YearMonth.from(inToday)												// mois en cours
-	val vPast  = inStored.filter { it.yearMonth.isBefore(vMonth) }						// mois écoulés, figés
+	val vPast  = inStored.filter { it.yearMonth.isBefore(vMonth) }.map { it.byGroup() }	// mois écoulés, figés, relus par groupe
 	return (vPast + listOfNotNull(currentMonthPlan(inBudget, inData, inToday))).sortedBy { it.month }
+}
+
+/*
+	Objectifs du mois relus par groupe : les objectifs de dépenses figés avec
+	d'anciens thèmes qui tombent dans le même groupe (Logement et Crédit dans
+	Charges fixes) n'en font plus qu'un, de cible la somme des leurs ;
+	identifiant « mois:GROUPE ». Objectifs rangés dans l'ordre des groupes,
+	l'épargne à la fin. Inchangé s'il n'y a rien à réunir.
+*/
+fun MonthPlan.byGroup(): MonthPlan
+{
+	val vSpend = goals.filter { it.kind == MonthGoalKind.SPENDING && it.theme != null }.groupBy { it.theme!! }	// dépenses par groupe
+	if (vSpend.values.all { it.size == 1 }) return this
+	val vMerged = vSpend.entries.sortedBy { it.key.ordinal }.map { (inTheme, inGoals) ->
+		inGoals.singleOrNull() ?: MonthGoal("$month:${inTheme.name}", MonthGoalKind.SPENDING, inGoals.sumOf { it.target }, inTheme)
+	}																					// un objectif par groupe
+	return copy(goals = vMerged + goals.filterNot { it.kind == MonthGoalKind.SPENDING && it.theme != null })
 }
 
 /*
