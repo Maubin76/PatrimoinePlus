@@ -16,6 +16,7 @@ import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
+import fr.maubin.patrimoineplus.domain.calc.kNameOrder
 
 private val kJson             = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }	// format du fichier des objectifs
 private const val kPaceDays   = 28L													// recul minimal pour estimer un rythme, en jours
@@ -176,8 +177,7 @@ fun evaluateGoals(
 			}
 		}
 	}
-	val vFinished = setOf(GoalStatus.REACHED, GoalStatus.DONE)							// objectifs terminés
-	return vViews.sortedWith(compareBy<GoalView> { it.status in vFinished }.thenBy { it.goal.due ?: LocalDate.MAX })
+	return vViews.sortedWith(compareBy(kNameOrder) { it.goal.title })							// objectifs par intitulé
 }
 
 /*

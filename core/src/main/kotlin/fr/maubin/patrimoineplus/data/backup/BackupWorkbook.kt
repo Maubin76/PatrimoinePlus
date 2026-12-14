@@ -26,7 +26,10 @@ import fr.maubin.patrimoineplus.ui.budget.BudgetSection
 import fr.maubin.patrimoineplus.ui.budget.ExpenseTheme
 import fr.maubin.patrimoineplus.ui.goals.GoalKind
 import fr.maubin.patrimoineplus.ui.goals.MonthGoalKind
-import fr.maubin.patrimoineplus.domain.calc.kFamilyView
+import fr.maubin.patrimoineplus.domain.calc.kFamilyView
+import fr.maubin.patrimoineplus.domain.calc.hasManualOrder
+import fr.maubin.patrimoineplus.domain.calc.kNameOrder
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
 
 // Intitulés des colonnes : ils servent aussi de clés à la lecture (l'ordre des colonnes est libre).
 private const val kDate        = "Date"										// date
@@ -230,7 +233,7 @@ internal fun backupSheets(inFile: BackupFile): List<Sheet>
 			kSheetAccounts,
 			listOf(Column(kName, 28.0), Column(kType, 12.0), Column(kInstitution, 22.0), Column(kShare, 16.0), Column(kOwners, 30.0), Column(kArchived, 10.0)) +
 				tech(kAccountId, kSortOrder, kCreated, kUpdated, kShares),
-			inFile.accounts.sortedBy { it.sortOrder }.map { inAccount ->
+			inFile.accounts.sortedWith(compareBy<AccountDto> { if (hasManualOrder(inFile.accounts.map { it.sortOrder })) it.sortOrder else 0 }.thenBy { AccountType.valueOf(it.type).ordinal }.then(compareBy(kNameOrder) { it.name })).map { inAccount ->
 				listOf(
 					text(inAccount.name), text(AccountType.valueOf(inAccount.type).label), text(inAccount.institution.orEmpty()),
 					Cell.Number(BigDecimal(inAccount.sharePercent)),
@@ -245,7 +248,7 @@ internal fun backupSheets(inFile: BackupFile): List<Sheet>
 			kSheetCategories,
 			listOf(Column(kName, 28.0), Column(kKind, 12.0), Column(kIcon, 12.0), Column(kArchived, 10.0)) +
 				tech(kCategoryId, kSortOrder, kCreated, kUpdated),
-			inFile.categories.sortedWith(compareBy({ it.kind }, { it.sortOrder })).map { inCategory ->
+			inFile.categories.sortedWith(compareBy<CategoryDto> { it.kind }.thenBy { inCat -> if (hasManualOrder(inFile.categories.filter { it.kind == inCat.kind }.map { it.sortOrder })) inCat.sortOrder else 0 }.then(compareBy(kNameOrder) { it.name })).map { inCategory ->
 				listOf(
 					text(inCategory.name), text(kindLabel(inCategory.kind)), text(inCategory.icon), text(yesNo(inCategory.archived)),
 					techText(inCategory.id), techNumber(inCategory.sortOrder.toLong()), techNumber(inCategory.createdAt), techNumber(inCategory.updatedAt)
@@ -255,7 +258,7 @@ internal fun backupSheets(inFile: BackupFile): List<Sheet>
 		Sheet(
 			kSheetAssets,
 			listOf(Column(kName, 32.0), Column(kIsin, 16.0), Column(kTicker, 12.0), Column(kArchived, 10.0)) + tech(kAssetId, kCreated, kUpdated),
-			inFile.assets.sortedBy { it.name }.map { inAsset ->
+			inFile.assets.sortedByName { it.name }.map { inAsset ->
 				listOf(
 					text(inAsset.name), text(inAsset.isin.orEmpty()), text(inAsset.ticker.orEmpty()), text(yesNo(inAsset.archived)),
 					techText(inAsset.id), techNumber(inAsset.createdAt), techNumber(inAsset.updatedAt)

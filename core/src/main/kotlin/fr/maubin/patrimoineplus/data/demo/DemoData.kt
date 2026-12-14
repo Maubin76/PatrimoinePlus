@@ -45,16 +45,16 @@ private const val kMonths = 6													// mois d'historique générés
 fun buildDemoData(inToday: LocalDate): DataSet
 {
 	val vCourant = Account(stableId("compte:compte-courant"), "Compte courant", AccountType.CHECKING, "Banque démo", 100, 0)	// compte courant
-	val vJoint   = Account(stableId("compte:compte-joint"), "Compte joint", AccountType.CHECKING, "Banque démo", 50, 1)		// compte joint
-	val vLivretA = Account(stableId("compte:livret-a"), "Livret A", AccountType.SAVINGS, "Banque démo", 100, 2)			// livret A
-	val vLdds    = Account(stableId("compte:ldds"), "LDDS", AccountType.SAVINGS, "Banque démo", 100, 3)				// LDDS
-	val vPea     = Account(stableId("compte:pea"), "PEA", AccountType.BROKERAGE, "Courtier démo", 100, 4)			// PEA
-	val vHome    = Account(stableId("compte:residence-principale"), "Résidence principale", AccountType.REAL_ESTATE, null, 50, 5)	// immobilier, détenu à moitié
-	val vObjects = Account(stableId("compte:collection"), "Collection", AccountType.COLLECTIBLE, null, 100, 6)			// objets de collection
-	val vCar     = Account(stableId("compte:credit-auto"), "Crédit auto", AccountType.LOAN, "Banque démo", 100, 7)		// crédit amortissable
-	val vMortgage = Account(stableId("compte:pret-immobilier"), "Prêt immobilier", AccountType.LOAN, "Banque démo", 50, 8)	// crédit de la résidence principale, à moitié
+	val vJoint   = Account(stableId("compte:compte-joint"), "Compte joint", AccountType.CHECKING, "Banque démo", 50, 0)		// compte joint
+	val vLivretA = Account(stableId("compte:livret-a"), "Livret A", AccountType.SAVINGS, "Banque démo", 100, 0)			// livret A
+	val vLdds    = Account(stableId("compte:ldds"), "LDDS", AccountType.SAVINGS, "Banque démo", 100, 0)				// LDDS
+	val vPea     = Account(stableId("compte:pea"), "PEA", AccountType.BROKERAGE, "Courtier démo", 100, 0)			// PEA
+	val vHome    = Account(stableId("compte:residence-principale"), "Résidence principale", AccountType.REAL_ESTATE, null, 50, 0)	// immobilier, détenu à moitié
+	val vObjects = Account(stableId("compte:collection"), "Collection", AccountType.COLLECTIBLE, null, 100, 0)			// objets de collection
+	val vCar     = Account(stableId("compte:credit-auto"), "Crédit auto", AccountType.LOAN, "Banque démo", 100, 0)		// crédit amortissable
+	val vMortgage = Account(stableId("compte:pret-immobilier"), "Prêt immobilier", AccountType.LOAN, "Banque démo", 50, 0)	// crédit de la résidence principale, à moitié
 	val vCats    = DefaultCatalog.categories().map { it.copy(id = stableId("categorie:${it.kind}:${it.name}")) } +
-		Category(stableId("categorie:EXPENSE:Crédit"), "Crédit", "bank", CategoryKind.EXPENSE, 99)	// catégories, identifiants stables, et intérêts d'emprunt
+		Category(stableId("categorie:EXPENSE:Crédit"), "Crédit", "bank", CategoryKind.EXPENSE)	// catégories, identifiants stables, et intérêts d'emprunt
 	val vWorld   = Asset(stableId("actif:etf-monde"), "ETF Monde (démo)")							// premier actif
 	val vUs      = Asset(stableId("actif:etf-etats-unis"), "ETF États-Unis (démo)")						// second actif
 	val vStart   = inToday.minusMonths(kMonths - 1L).withDayOfMonth(1)		// début de l'historique

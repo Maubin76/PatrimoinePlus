@@ -33,7 +33,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.int
 
 const val kBackupFormat  = "patrimoineplus"										// signature du fichier
-const val kBackupVersion = 10													// version du format (2 : symbole de cotation des actifs ; 3 : comptes de biens ; 4 : opérations récurrentes et crédits ; 5 : mensualités en une opération, bien financé ; 6 : profils et propriétaires des comptes ; 7 : thèmes de couleurs ; 8 : budget et objectifs ; 9 : historique des modifications ; 10 : domaines des catégories et comptes suivis par le budget)
+const val kBackupVersion = 11													// version du format (2 : symbole de cotation des actifs ; 3 : comptes de biens ; 4 : opérations récurrentes et crédits ; 5 : mensualités en une opération, bien financé ; 6 : profils et propriétaires des comptes ; 7 : thèmes de couleurs ; 8 : budget et objectifs ; 9 : historique des modifications ; 10 : domaines des catégories et comptes suivis par le budget ; 11 : ordre alphabétique par défaut, ordre manuel non nul)
 
 private val kJson = Json { prettyPrint = true; ignoreUnknownKeys = false }		// lecteur et écrivain JSON
 private val kCompact = Json { ignoreUnknownKeys = true }						// budget et objectifs en base (téléphone)
@@ -585,8 +585,19 @@ fun validateBackup(inFile: BackupFile): BackupRead
 		}
 		vDone += inTx
 	}
-	return BackupRead.Valid(vFile.withProfiles())
+	return BackupRead.Valid(vFile.withProfiles().withAlphabeticalOrder())
 }
+
+/*
+	Fichier d'avant le format 11 relu dans l'ordre alphabétique : ses ordres
+	de comptes et de catégories (ordre de création ou réorganisation) sont
+	remis à zéro, ce qui les range par nom ; les deux applis, à jour, font
+	de même avec leurs données. Un fichier du format 11 ou plus est rendu
+	tel quel.
+*/
+fun BackupFile.withAlphabeticalOrder(): BackupFile =
+	if (version >= 11) this
+	else copy(accounts = accounts.map { it.copy(sortOrder = 0) }, categories = categories.map { it.copy(sortOrder = 0) })
 
 /*
 	Fichier complété pour les profils : au moins un profil (« Moi » pour un

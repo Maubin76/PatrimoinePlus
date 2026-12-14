@@ -24,7 +24,9 @@ import fr.maubin.patrimoineplus.domain.model.CustomTheme
 import fr.maubin.patrimoineplus.ui.budget.Budget
 import fr.maubin.patrimoineplus.ui.goals.Goals
 import fr.maubin.patrimoineplus.data.backup.HistoryDto
-import fr.maubin.patrimoineplus.data.backup.DeviceLinkDto
+import fr.maubin.patrimoineplus.data.backup.DeviceLinkDto
+import fr.maubin.patrimoineplus.domain.calc.inDisplayOrder
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
 
 /*
 	Toutes les données de l'appli, en modèles du domaine : ce que lisent les
@@ -71,16 +73,20 @@ data class DataSet(
 
 /*
 	Données d'une sauvegarde déjà vérifiée (voir validateBackup), en modèles du
-	domaine ; comptes et catégories dans leur ordre d'affichage.
+	domaine, dans leur ordre d'affichage : comptes par type puis par nom,
+	catégories par nature puis par nom (ou dans leur ordre manuel), actifs et
+	thèmes par nom ; profils dans leur ordre (le premier est la vue par défaut).
 	inFile : contenu vérifié
 */
 fun BackupFile.toDataSet(): DataSet =
 	DataSet(
-		accounts     = accounts.sortedBy { it.sortOrder }.map { Account(it.id, it.name, AccountType.valueOf(it.type), it.institution, it.sharePercent, it.sortOrder, it.archived, it.owners.map { inOwner -> Ownership(inOwner.profileId, inOwner.percent) }) },
+		accounts     = accounts.map { Account(it.id, it.name, AccountType.valueOf(it.type), it.institution, it.sharePercent, it.sortOrder, it.archived, it.owners.map { inOwner -> Ownership(inOwner.profileId, inOwner.percent) }) }.inDisplayOrder(),
 		profiles     = profiles.sortedBy { it.sortOrder }.map { Profile(it.id, it.name, it.sortOrder) },
-		themes       = themes.sortedBy { it.sortOrder }.map { CustomTheme(it.id, it.name, it.colors) },
-		categories   = categories.sortedBy { it.sortOrder }.map { Category(it.id, it.name, it.icon, CategoryKind.valueOf(it.kind), it.sortOrder, it.archived) },
-		assets       = assets.map { Asset(it.id, it.name, it.isin, it.archived, it.ticker) },
+		themes       = themes.sortedBy { it.sortOrder }.map { CustomTheme(it.id, it.name, it.colors) }.sortedByName { it.name },
+		categories   = categories.map { Category(it.id, it.name, it.icon, CategoryKind.valueOf(it.kind), it.sortOrder, it.archived) }.let { inAll ->
+			CategoryKind.entries.flatMap { inKind -> inAll.filter { it.kind == inKind }.inDisplayOrder() }
+		},
+		assets       = assets.map { Asset(it.id, it.name, it.isin, it.archived, it.ticker) }.sortedByName { it.name },
 		transactions = transactions.map { inTx ->
 			Transaction(
 				id         = inTx.id,

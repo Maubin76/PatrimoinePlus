@@ -281,6 +281,25 @@ style, en clair ou en sombre.
   teinte et sa part sous son montant. Même rampe de gris que les positions
   (`allocationColor`), les plus petits comptes au-delà du quatrième partageant
   la dernière teinte.
+- **Ordre des listes** (téléphone et PC, `domain/calc/Ordering.kt`) :
+  **alphabétique par défaut**, noms comparés à la française (accents et
+  majuscules ignorés, `kNameOrder`) : comptes par type (Courant, Épargne,
+  Bourse, Immobilier, Collection, Crédit) puis par nom, catégories par
+  nature puis par nom, actifs et titres (positions, cours à saisir, choix
+  d'un actif), profils (affichage seulement : le premier profil reste la vue
+  et le membre par défaut), thèmes, lignes du budget (une ligne sans nom
+  reste en bas) et objectifs globaux par nom. Les graphiques gardent leur
+  tri par montant. Une liste **réorganisée à la main** (glisser-déposer sur
+  le téléphone, « Réorganiser » ou flèches sur le PC) garde son ordre : un
+  ordre non nul marque l'ordre manuel (réorganisation numérotée à partir de
+  1, nouvel élément ajouté à la fin) ; tant que tous les ordres valent 0, la
+  liste est alphabétique et un nouvel élément prend 0. **« Trier par nom »**
+  (comptes : tableau de bord du PC et onglet Comptes du téléphone ;
+  catégories : chaque nature) remet tous les ordres à 0. Format d'échange 11 :
+  un fichier plus ancien est relu dans l'ordre alphabétique
+  (`withAlphabeticalOrder`), et la base du téléphone passe en version 9 avec
+  le même effet (`AlphabeticalOrder`) : les deux appareils convergent sans
+  conflit.
 - Comptes et catégories : listes réordonnables par glisser-déposer (actions
   « Monter » / « Descendre » pour TalkBack), création et modification en feuille
   du bas, archivage, suppression (simple, ou définitive avec double
@@ -331,7 +350,8 @@ dans `app/build/outputs/roborazzi/`.
 Détail complet : [`doc/SPEC.md` § 2](SPEC.md#2-modèle-de-données).
 
 - **Base Room** (`data/db`), seule source de données, schéma exporté dans
-  `app/schemas` (version 5 ; migrations automatiques 1 → 2 → 3 → 4 → 5). Tables : `account`, `category`, `asset`, `txn`
+  `app/schemas` (version 9 ; migrations automatiques de version en version,
+  la 8 → 9 remettant les ordres des comptes et des catégories à zéro). Tables : `account`, `category`, `asset`, `txn`
   (opérations), `posting` (jambes), `trade` (ordres), `account_statement`
   (relevés), `asset_price` (cours), `recurrence` (opérations récurrentes),
   `loan` (crédits). Aucun solde ni total stocké.

@@ -194,4 +194,25 @@ class MigrationTest
 		assertEquals(listOf("Julie"), vDb.backupDao().profiles().map { it.name })
 		vDb.close()
 	}
+
+	/*
+		Version 8 → 9 : schéma inchangé ; comptes et catégories passent dans
+		l'ordre alphabétique (ordres remis à zéro), rien d'autre ne bouge.
+	*/
+	@Test
+	fun version8To9SortsByName() = runTest {
+		val vContext = ApplicationProvider.getApplicationContext<Context>()		// contexte
+		oldDatabase(
+			8, "migration-test-9.db",
+			"INSERT INTO account (id, name, type, institution, sharePercent, sortOrder, archived, createdAt, updatedAt) VALUES ('a1', 'Livret A', 'SAVINGS', NULL, 100, 0, 0, 1, 1)",
+			"INSERT INTO account (id, name, type, institution, sharePercent, sortOrder, archived, createdAt, updatedAt) VALUES ('a2', 'Compte courant', 'CHECKING', NULL, 100, 3, 0, 1, 1)",
+			"INSERT INTO category (id, name, icon, kind, sortOrder, archived, createdAt, updatedAt) VALUES ('c1', 'Transport', 'car', 'EXPENSE', 0, 0, 1, 1)",
+			"INSERT INTO category (id, name, icon, kind, sortOrder, archived, createdAt, updatedAt) VALUES ('c2', 'Alimentation', 'cart', 'EXPENSE', 5, 0, 1, 1)"
+		)
+		val vDb = Room.databaseBuilder(vContext, PatrimoineDatabase::class.java, "migration-test-9.db").allowMainThreadQueries().build()	// version actuelle
+		assertEquals(listOf(0, 0), vDb.backupDao().accounts().map { it.sortOrder })
+		assertEquals(listOf(0, 0), vDb.backupDao().categories().map { it.sortOrder })
+		assertEquals(setOf("Livret A", "Compte courant"), vDb.backupDao().accounts().map { it.name }.toSet())
+		vDb.close()
+	}
 }

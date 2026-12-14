@@ -33,7 +33,8 @@ import fr.maubin.patrimoineplus.ui.planning.LoanFields
 import fr.maubin.patrimoineplus.ui.planning.checkLoan
 import fr.maubin.patrimoineplus.domain.calc.PropertyItem
 import fr.maubin.patrimoineplus.domain.model.Profile
-import fr.maubin.patrimoineplus.ui.components.LemonPillButton
+import fr.maubin.patrimoineplus.ui.components.LemonPillButton
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
 
 /*
 	Feuille de création ou de modification d'un compte : nom, type,
@@ -96,7 +97,7 @@ fun AccountSheet(
 		TextInput(vForm.institution, { vForm = vForm.copy(institution = it) }, if (vForm.type.isProperty) "Description (facultatif)" else "Établissement (facultatif)")
 		if (inProfiles.size > 1)
 		{
-			inProfiles.forEachIndexed { inIndex, inProfile ->
+			inProfiles.sortedByName { it.name }.forEachIndexed { inIndex, inProfile ->
 				val vLast = inIndex == inProfiles.size - 1										// dernier champ : aide et erreur
 				OutlinedTextField(
 					value           = vForm.owners[inProfile.id].orEmpty(),

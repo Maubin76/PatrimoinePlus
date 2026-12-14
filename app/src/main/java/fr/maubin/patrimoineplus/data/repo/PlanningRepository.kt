@@ -35,6 +35,7 @@ import java.time.ZoneOffset
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import fr.maubin.patrimoineplus.domain.calc.nextOrder
 
 /*
 	Dépôt des opérations récurrentes et des crédits : mêmes règles que sur le
@@ -132,9 +133,9 @@ class PlanningRepository @Inject constructor(
 			val vCats     = categories()														// catégories
 			val vCategory = inLoan.categoryId.takeIf { inId -> vCats.any { it.id == inId } }
 				?: vCats.firstOrNull { it.kind == CategoryKind.EXPENSE && !it.archived && themeOfCategory(it.name) == ExpenseTheme.CREDIT }?.id
-				?: Category(UUID.randomUUID().toString(), "Crédit", "bank", CategoryKind.EXPENSE, (vCats.filter { it.kind == CategoryKind.EXPENSE }.maxOfOrNull { it.sortOrder } ?: -1) + 1)
+				?: Category(UUID.randomUUID().toString(), "Crédit", "bank", CategoryKind.EXPENSE, nextOrder(vCats.filter { it.kind == CategoryKind.EXPENSE }.map { it.sortOrder }))
 					.also { inDb.categoryDao().insertAll(listOf(it.toEntity(vNow, vNow))) }.id	// catégorie des intérêts
-			val vAccount  = Account(UUID.randomUUID().toString(), inName.trim(), AccountType.LOAN, inInstitution?.trim()?.ifEmpty { null }, inShare, inDb.accountDao().maxSortOrder() + 1)	// compte Crédit
+			val vAccount  = Account(UUID.randomUUID().toString(), inName.trim(), AccountType.LOAN, inInstitution?.trim()?.ifEmpty { null }, inShare, nextOrder(inDb.accountDao().observeAll().first().map { it.sortOrder }))	// compte Crédit
 			inDb.accountDao().insert(vAccount.toEntity(vNow, vNow))
 			val vLoan     = inLoan.copy(id = UUID.randomUUID().toString(), accountId = vAccount.id, categoryId = vCategory, last = amortization(inLoan).lastOrNull { !it.date.isAfter(vToday) }?.date)	// crédit
 			val vPurchases = inDb.transactionDao().getAll().map { it.toDomain() }.filter { it.kind == TransactionKind.ACQUISITION }.map { it.id }.toSet()	// achats de biens

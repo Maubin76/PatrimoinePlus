@@ -91,7 +91,8 @@ import fr.maubin.patrimoineplus.desktop.data.DesktopSettings
 import fr.maubin.patrimoineplus.ui.components.Tile
 import fr.maubin.patrimoineplus.ui.components.kBackdropTints
 import fr.maubin.patrimoineplus.ui.components.backdropCode
-import fr.maubin.patrimoineplus.domain.model.CategoryKind
+import fr.maubin.patrimoineplus.domain.model.CategoryKind
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
 
 /*
 	Réglages de l'appli PC : grille de tuiles, une par rubrique (icône, nom,
@@ -223,7 +224,7 @@ private fun sectionSummary(
 		SettingsSection.APPEARANCE -> "${inSettings.appearance.label} · barre ${navPlace(inSettings.nav)} · ${backdropName(inSettings.background)}"
 		SettingsSection.SYNC       -> if (inSettings.wifiSync) "Wi-Fi de la maison activé" else "Wi-Fi désactivé"
 		SettingsSection.PRIVACY    -> if (inSettings.hidden) "Mode discret : montants masqués" else "Montants visibles"
-		SettingsSection.PROFILES   -> inSpace.data.profiles.let { inList -> "${inList.size} profil${if (inList.size > 1) "s" else ""} : ${inList.joinToString(", ") { it.name }}" }
+		SettingsSection.PROFILES   -> inSpace.data.profiles.sortedByName { it.name }.let { inList -> "${inList.size} profil${if (inList.size > 1) "s" else ""} : ${inList.joinToString(", ") { it.name }}" }
 		SettingsSection.TOURS      -> if (inSettings.toursOff) "Visites coupées" else "${Tours.keys.count { it in inSettings.toursSeen }} sur ${Tours.keys.size} vues"
 		SettingsSection.ASSISTANT  -> when
 		{
@@ -297,7 +298,7 @@ private fun SettingsDetail(
 			SettingsSection.APPEARANCE -> AppearanceSection(inSpace, vSettings, inController)
 			SettingsSection.SYNC       -> SyncSection(vSettings.wifiSync, inController)
 			SettingsSection.PRIVACY    -> PrivacySection(vSettings.hidden, inController)
-			SettingsSection.PROFILES   -> ProfilesSection(inSpace.data.profiles, inController)
+			SettingsSection.PROFILES   -> ProfilesSection(inSpace.data.profiles.sortedByName { it.name }, inController)
 			SettingsSection.TOURS      -> ToursSection(vSettings.toursSeen, vSettings.toursOff, inController)
 			SettingsSection.ASSISTANT  -> AssistantSection(vSettings.assistant, vSettings.calm, inController)
 			SettingsSection.UPDATES    -> UpdatesSection(vSettings.updates, inController)

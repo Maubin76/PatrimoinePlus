@@ -87,13 +87,16 @@ import fr.maubin.patrimoineplus.desktop.ui.components.PageHeader
 import fr.maubin.patrimoineplus.ui.components.LemonButton
 import fr.maubin.patrimoineplus.ui.components.GhostPill
 import fr.maubin.patrimoineplus.ui.components.LemonPillButton
-import fr.maubin.patrimoineplus.ui.components.GhostButton
+import fr.maubin.patrimoineplus.ui.components.GhostButton
 import fr.maubin.patrimoineplus.ui.budget.budgetScope
 import fr.maubin.patrimoineplus.ui.budget.themeOfCategory
 import fr.maubin.patrimoineplus.domain.model.AccountType
 import fr.maubin.patrimoineplus.domain.model.CategoryKind
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
+import fr.maubin.patrimoineplus.domain.calc.kNameOrder
+import androidx.compose.runtime.key
 
 private const val kNameWeight   = 2.4f											// largeur relative de la colonne du nom
 private const val kExportHeading = "Budget prévisionnel : cashflow mensuel"		// titre de l'image exportée
@@ -230,7 +233,7 @@ private fun SectionTile(
 	inFamily   : DataSet? = null
 )
 {
-	val vProfiles = inFamily?.profiles.orEmpty().takeIf { it.size > 1 && inSection == BudgetSection.INVESTMENT }	// membres : investissements rangés par membre
+	val vProfiles = inFamily?.profiles.orEmpty().sortedByName { it.name }.takeIf { it.size > 1 && inSection == BudgetSection.INVESTMENT }	// membres, par nom : investissements rangés par membre
 	val vChange = { inLineView: BudgetLineView -> { inNew: BudgetLine? -> inUpdate(inBudget.lines.mapNotNull { if (it.id == inLineView.line.id) inNew else it }) } }	// modification d'une ligne
 	val vAdd    = { inTheme: ExpenseTheme?, inMember: String? -> inUpdate(inBudget.lines + BudgetLine(UUID.randomUUID().toString(), inSection, "", 0, theme = inTheme, profileId = inMember)) }	// ajout d'une ligne
 	Tile(
@@ -252,7 +255,7 @@ private fun SectionTile(
 						inColumn.forEach { inTheme ->
 							val vTheme = inView.themes.firstOrNull { it.theme == inTheme }		// lignes du thème
 							GroupRow(inTheme.label, vTheme?.planned ?: 0L) { vAdd(inTheme, null) }
-							vTheme?.lines.orEmpty().forEach { inLineView -> LineRow(inLineView, vChange(inLineView)) }
+							byName(vTheme?.lines.orEmpty()).forEach { inLineView -> key(inLineView.line.id) { LineRow(inLineView, vChange(inLineView)) } }
 						}
 					}
 				}
@@ -261,21 +264,29 @@ private fun SectionTile(
 		else if (vProfiles != null)
 		{
 			val vLines = inView.section(inSection)											// investissements
-			val vOf    = { inLine: BudgetLineView -> investmentMember(inLine.line, inFamily!!.accounts, vProfiles) }	// membre d'une ligne
+			val vOf    = { inLine: BudgetLineView -> investmentMember(inLine.line, inFamily!!.accounts, inFamily.profiles) }	// membre d'une ligne (premier profil : dans l'ordre des profils, pas par nom)
 			vProfiles.forEach { inProfile ->
 				val vMine = vLines.filter { vOf(it) == inProfile.id }							// investissements du membre
 				GroupRow(inProfile.name, vMine.sumOf { it.line.amount }, inMenu = true) { vAdd(null, inProfile.id) }
-				vMine.forEach { inLineView -> LineRow(inLineView, vChange(inLineView), vProfiles.filter { it.id != inProfile.id }) }
+				byName(vMine).forEach { inLineView -> key(inLineView.line.id) { LineRow(inLineView, vChange(inLineView), vProfiles.filter { it.id != inProfile.id }) } }
 			}
 		}
 		else
 		{
 			val vLines = inView.section(inSection)											// lignes de la rubrique
 			if (vLines.isEmpty()) Hint(if (inSection == BudgetSection.INCOME) "Salaire, primes, loyers perçus…" else "Versements vers un livret, un PEA, une assurance vie…")
-			vLines.forEach { inLineView -> LineRow(inLineView, vChange(inLineView)) }
+			byName(vLines).forEach { inLineView -> key(inLineView.line.id) { LineRow(inLineView, vChange(inLineView)) } }
 		}
 	}
 }
+
+/*
+	Lignes du budget par nom ; une ligne sans nom (qui vient d'être ajoutée)
+	reste en bas, à sa place de saisie.
+	inLines : lignes
+*/
+private fun byName(inLines: List<BudgetLineView>): List<BudgetLineView> =
+	inLines.sortedWith(compareBy<BudgetLineView> { it.line.name.isBlank() }.then(compareBy(kNameOrder) { it.line.name }))
 
 /*
 	Bouton « + » d'ajout d'une ligne, aligné sur la colonne des « × ».

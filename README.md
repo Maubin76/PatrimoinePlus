@@ -53,7 +53,7 @@ biens immobiliers, objets de collection et crédits, et calcule votre
 
 | Fonctionnalité | Description | Android | PC |
 |---|---|:---:|:---:|
-| **Comptes** | Courant, épargne, bourse, immobilier, collection et crédit ; réordonnables, archivables | ✅ | ✅ |
+| **Comptes** | Courant, épargne, bourse, immobilier, collection et crédit ; listes triées par nom (ordre manuel possible), archivables | ✅ | ✅ |
 | **Patrimoine net** | Total, variation du mois, évolution sur douze mois, brut et crédits déduits | ✅ | ✅ |
 | **Répartition** | Par type de compte et par titre, en barre ou en cercle au choix | ✅ | ✅ |
 | **Saisie des opérations** | Dépense, revenu, virement, ordre de bourse, mensualité de crédit ; libellés et catégories suggérés | ✅ | ✅ |

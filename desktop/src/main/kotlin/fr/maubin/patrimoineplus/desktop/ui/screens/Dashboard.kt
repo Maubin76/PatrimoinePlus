@@ -103,7 +103,8 @@ import fr.maubin.patrimoineplus.ui.theme.kLemon
 import fr.maubin.patrimoineplus.ui.components.GhostButton
 import fr.maubin.patrimoineplus.ui.components.BalanceChart
 import fr.maubin.patrimoineplus.ui.components.monthTitle
-import fr.maubin.patrimoineplus.ui.goals.currentMonthPlan
+import fr.maubin.patrimoineplus.ui.goals.currentMonthPlan
+import fr.maubin.patrimoineplus.domain.calc.hasManualOrder
 
 private val kShortDay  = DateTimeFormatter.ofPattern("d MMM", Locale.FRANCE)		// date courte
 private val kRowGap    = 20.dp															// écart entre les panneaux
@@ -830,6 +831,7 @@ private fun AccountsPanel(
 		inTitle    = "Comptes",
 		inAction   = {
 			Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+				if (inState.tiles.size > 1 && hasManualOrder(inSpace.data.accounts.map { it.sortOrder })) GhostPill("Trier par nom", inController::sortAccountsByName)
 				if (inState.tiles.size > 1) GhostPill(if (vReorder) "Terminer" else "Réorganiser", { vReorder = !vReorder })
 				GhostPill("Ajouter un compte", { inController.openPanel(Panel.AccountSheet(null)) }, inIcon = LineIcons.Plus)
 			}

@@ -77,7 +77,7 @@ class DataEditorTest
 		val vLep  = vFile.accounts.single { it.id == vId }						// compte créé
 		assertEquals("LEP", vLep.name)
 		assertEquals("Banque", vLep.institution)
-		assertEquals(vBase.accounts.maxOf { it.sortOrder } + 1, vLep.sortOrder)
+		assertEquals(0, vLep.sortOrder)																		// liste alphabétique : le nouveau compte prend sa place par son nom
 		assertEquals(kNow.toEpochMilli(), vLep.createdAt)
 		assertEquals(OpeningBalance(50_000, kDay), kEditor.openingOf(vFile, vId))
 		val vAsChecking = done(kEditor.updateAccount(vFile, vFile.toDataSet().accounts.single { it.id == vId }.copy(type = AccountType.CHECKING)))	// type changé
@@ -147,7 +147,7 @@ class DataEditorTest
 		val vBase    = demoBackupFile()												// démonstration
 		val vCreated = kEditor.createCategory(vBase, "Cadeaux", "gift", CategoryKind.EXPENSE) as EditResult.Done	// nouvelle catégorie
 		val vWith    = done(vCreated)												// contenu avec la catégorie
-		assertEquals(vBase.categories.filter { it.kind == "EXPENSE" }.maxOf { it.sortOrder } + 1, vWith.categories.single { it.id == vCreated.id }.sortOrder)
+		assertEquals(0, vWith.categories.single { it.id == vCreated.id }.sortOrder)						// liste alphabétique : la nouvelle catégorie prend sa place par son nom
 		val vUsed    = vBase.categories.first { inCat -> inCat.kind == "EXPENSE" && vBase.transactions.any { it.categoryId == inCat.id } }	// catégorie utilisée
 		val vIncome  = vBase.categories.first { it.kind == "INCOME" }				// autre nature
 		refused(kEditor.deleteCategory(vBase, vUsed.id, null))

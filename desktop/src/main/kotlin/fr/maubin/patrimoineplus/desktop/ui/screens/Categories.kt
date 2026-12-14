@@ -35,6 +35,9 @@ import fr.maubin.patrimoineplus.ui.icons.LineIcons
 import fr.maubin.patrimoineplus.domain.model.CategoryKind
 import fr.maubin.patrimoineplus.desktop.ui.components.FloatingCard
 import fr.maubin.patrimoineplus.ui.components.GhostButton
+import fr.maubin.patrimoineplus.domain.calc.hasManualOrder
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 /*
 	Catégories de dépense et de revenu, côte à côte : ajout, modification
@@ -73,8 +76,14 @@ private fun KindColumn(
 	Spacer(Modifier.height(12.dp))
 	CategoryList(inSpace, inController, inKind)
 	Spacer(Modifier.height(12.dp))
-	GhostButton(onClick = { inController.openPanel(Panel.CategorySheet(null, inKind)) }) {
-		Text(if (inKind == CategoryKind.EXPENSE) "Ajouter une catégorie de dépense" else "Ajouter une catégorie de revenu")
+	Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+		GhostButton(onClick = { inController.openPanel(Panel.CategorySheet(null, inKind)) }) {
+			Text(if (inKind == CategoryKind.EXPENSE) "Ajouter une catégorie de dépense" else "Ajouter une catégorie de revenu")
+		}
+		if (hasManualOrder(inSpace.data.categories.filter { it.kind == inKind }.map { it.sortOrder }))
+		{
+			GhostButton(onClick = { inController.sortCategoriesByName(inKind) }, modifier = Modifier.semantics { contentDescription = "Trier par nom les ${if (inKind == CategoryKind.EXPENSE) "dépenses" else "revenus"}" }) { Text("Trier par nom") }
+		}
 	}
 }
 

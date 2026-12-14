@@ -42,6 +42,9 @@ import fr.maubin.patrimoineplus.ui.components.SectionHeader
 import fr.maubin.patrimoineplus.ui.icons.CategoryIcons
 import fr.maubin.patrimoineplus.ui.shell.ScreenScaffold
 import fr.maubin.patrimoineplus.ui.shell.kScreenMargin
+import fr.maubin.patrimoineplus.domain.calc.hasManualOrder
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 /*
 	Feuille ouverte sur l'écran des catégories.
@@ -72,7 +75,8 @@ fun CategoriesScreen(inViewModel: CategoriesViewModel = hiltViewModel())
 		inState     = vState,
 		inOnAdd     = { inKind -> vSheet = CategorySheetState(null, CategoryForm(kind = inKind)) },
 		inOnOpen    = { inItem -> vSheet = CategorySheetState(inItem, CategoryForm(inItem.category.name, inItem.category.kind, inItem.category.icon)) },
-		inOnReorder = inViewModel::reorder
+		inOnReorder = inViewModel::reorder,
+		inOnSort    = inViewModel::sortByName
 	)
 
 	vSheet?.let { inSheet ->
@@ -136,13 +140,15 @@ fun CategoriesScreen(inViewModel: CategoriesViewModel = hiltViewModel())
 	inOnAdd     : ouvre la création d'une catégorie de la nature donnée
 	inOnOpen    : ouvre la modification d'une catégorie
 	inOnReorder : enregistre un nouvel ordre dans une nature
+	inOnSort    : remet une nature dans l'ordre alphabétique
 */
 @Composable
 fun CategoriesContent(
 	inState     : CategoriesUiState,
 	inOnAdd     : (CategoryKind) -> Unit,
 	inOnOpen    : (CategoryItem) -> Unit,
-	inOnReorder : (List<CategoryItem>) -> Unit
+	inOnReorder : (List<CategoryItem>) -> Unit,
+	inOnSort    : (CategoryKind) -> Unit = {}
 )
 {
 	ScreenScaffold(inTitle = "Catégories") { inPadding ->
@@ -152,9 +158,9 @@ fun CategoriesContent(
 				.verticalScroll(rememberScrollState())
 				.padding(start = kScreenMargin, end = kScreenMargin, top = 8.dp, bottom = inPadding.calculateBottomPadding() + 16.dp)
 		) {
-			KindSection("Dépenses", CategoryKind.EXPENSE, inState.expenses, inState.loaded, inOnAdd, inOnOpen, inOnReorder)
+			KindSection("Dépenses", CategoryKind.EXPENSE, inState.expenses, inState.loaded, inOnAdd, inOnOpen, inOnReorder, inOnSort)
 			Spacer(Modifier.height(28.dp))
-			KindSection("Revenus", CategoryKind.INCOME, inState.incomes, inState.loaded, inOnAdd, inOnOpen, inOnReorder)
+			KindSection("Revenus", CategoryKind.INCOME, inState.incomes, inState.loaded, inOnAdd, inOnOpen, inOnReorder, inOnSort)
 			if (inState.archived.isNotEmpty())
 			{
 				Spacer(Modifier.height(28.dp))
@@ -183,6 +189,7 @@ fun CategoriesContent(
 	inOnAdd     : ouvre la création
 	inOnOpen    : ouvre la modification
 	inOnReorder : enregistre un nouvel ordre
+	inOnSort    : remet la nature dans l'ordre alphabétique (proposé quand elle a été réorganisée)
 */
 @Composable
 private fun KindSection(
@@ -192,10 +199,15 @@ private fun KindSection(
 	inLoaded    : Boolean,
 	inOnAdd     : (CategoryKind) -> Unit,
 	inOnOpen    : (CategoryItem) -> Unit,
-	inOnReorder : (List<CategoryItem>) -> Unit
+	inOnReorder : (List<CategoryItem>) -> Unit,
+	inOnSort    : (CategoryKind) -> Unit = {}
 )
 {
 	SectionHeader(inTitle = inTitle, inLinkLabel = "Ajouter", inOnLink = { inOnAdd(inKind) })
+	if (hasManualOrder(inItems.map { it.category.sortOrder }))
+	{
+		TextButton(onClick = { inOnSort(inKind) }, modifier = Modifier.semantics { contentDescription = "Trier par nom les ${inTitle.lowercase()}" }) { Text("Trier par nom") }
+	}
 	Spacer(Modifier.height(8.dp))
 	BorderedCard {
 		if (inItems.isEmpty() && inLoaded)

@@ -105,7 +105,7 @@ class DesktopRobustnessTest
 	private fun makeConflict(inApp: DesktopController)
 	{
 		inApp.edit { inApp.editor.createAccount(it, "Ouvert sur le PC", AccountType.SAVINGS, null, 100, null) }
-		inApp.edit { EditResult.Done(it.copy(prices = it.prices + PriceDto("cours-pc", it.assets.first().id, "2026-10-12", 1_000_000))) }
+		inApp.edit { EditResult.Done(it.copy(prices = it.prices + PriceDto("cours-pc", kDemo.assets.first().id, "2026-10-12", 1_000_000))) }	// même actif que le téléphone
 		writeExchange(phoneVersion("Téléphone 1"), 2_000)
 		inApp.flush()
 		assertTrue(inApp.workspace.value.status is LoadStatus.Conflict)

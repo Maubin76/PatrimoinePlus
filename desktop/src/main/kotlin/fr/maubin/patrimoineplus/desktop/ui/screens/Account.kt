@@ -102,7 +102,8 @@ import fr.maubin.patrimoineplus.ui.components.GhostButton
 import fr.maubin.patrimoineplus.desktop.ui.components.PageHeader
 import fr.maubin.patrimoineplus.ui.components.LemonButton
 import fr.maubin.patrimoineplus.ui.components.GhostPill
-import fr.maubin.patrimoineplus.ui.components.GhostButton
+import fr.maubin.patrimoineplus.ui.components.GhostButton
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
 
 private val kDayTitle = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRANCE)	// en-tête d'un jour
 private val kShortDay = DateTimeFormatter.ofPattern("d MMM", Locale.FRANCE)		// date d'une opération
@@ -692,7 +693,7 @@ private fun PositionsTile(
 				}
 			}
 			HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-			inPortfolio.valuation.positions.forEach { inPos ->
+			inPortfolio.valuation.positions.sortedByName { inPortfolio.names[it.assetId].orEmpty() }.forEach { inPos ->
 				Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
 					Text(
 						text     = inPortfolio.names[inPos.assetId] ?: "Actif supprimé",

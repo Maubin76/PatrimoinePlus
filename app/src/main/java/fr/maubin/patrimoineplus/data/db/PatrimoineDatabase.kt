@@ -6,6 +6,8 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import java.time.LocalDate
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /*
 	Conversions de types pour Room : une date est stockée en texte ISO
@@ -40,6 +42,8 @@ class Converters
 	migration automatique ; base d'avant : un profil « Moi » à la lecture).
 	Version 7 : thèmes de couleurs personnalisés (table ajoutée, migration automatique).
 	Version 8 : budget et objectifs du PC gardés (table ajoutée, migration automatique).
+	Version 9 : ordre alphabétique par défaut (schéma inchangé ; les ordres des
+	comptes et des catégories sont remis à zéro, voir AlphabeticalOrder).
 */
 @Database(
 	entities     = [
@@ -57,9 +61,9 @@ class Converters
 		ThemeEntity::class,
 		PlanEntity::class
 	],
-	version       = 8,
+	version       = 9,
 	exportSchema  = true,
-	autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8)]
+	autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9, spec = AlphabeticalOrder::class)]
 )
 @TypeConverters(Converters::class)
 abstract class PatrimoineDatabase : RoomDatabase()
@@ -88,5 +92,23 @@ abstract class PatrimoineDatabase : RoomDatabase()
 	companion object
 	{
 		const val kFileName = "patrimoine.db"									// fichier de la base
+	}
+}
+
+/*
+	Passage à la version 9 : comptes et catégories rangés par nom, comme le
+	PC le fait en relisant un fichier d'avant le format 11 (ordres remis à
+	zéro ; une réorganisation à la main redonne des ordres non nuls).
+*/
+class AlphabeticalOrder : AutoMigrationSpec
+{
+	/*
+		Remet les ordres à zéro après la migration.
+		inDb : base migrée
+	*/
+	override fun onPostMigrate(inDb: SupportSQLiteDatabase)
+	{
+		inDb.execSQL("UPDATE account SET sortOrder = 0")
+		inDb.execSQL("UPDATE category SET sortOrder = 0")
 	}
 }

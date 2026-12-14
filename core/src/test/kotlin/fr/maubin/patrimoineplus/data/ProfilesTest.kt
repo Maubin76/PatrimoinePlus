@@ -153,7 +153,7 @@ class ProfilesTest
 		val vRead  = (readBackupXlsx(ByteArrayInputStream(vBytes)) as BackupRead.Valid).file	// classeur relu
 		assertEquals(syncFingerprint(vFile), syncFingerprint(vRead))						// même contenu (l'ordre des opérations suit le classeur)
 		assertEquals(vFile.profiles, vRead.profiles)
-		assertEquals(vFile.accounts.map { it.owners }, vRead.accounts.map { it.owners })
+		assertEquals(vFile.accounts.sortedBy { it.id }.map { it.owners }, vRead.accounts.sortedBy { it.id }.map { it.owners })	// classeur dans l'ordre d'affichage
 		assertEquals(listOf("Mathieu", "Julie"), vFile.profiles.map { it.name })
 	}
 

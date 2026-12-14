@@ -167,7 +167,8 @@ import fr.maubin.patrimoineplus.desktop.ui.components.NavPills
 import fr.maubin.patrimoineplus.desktop.ui.components.NavEntry
 import fr.maubin.patrimoineplus.desktop.ui.components.LocalPageStatus
 import fr.maubin.patrimoineplus.ui.components.LemonButton
-import fr.maubin.patrimoineplus.desktop.data.NavPosition
+import fr.maubin.patrimoineplus.desktop.data.NavPosition
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
 
 private val kTimeFormat = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.FRANCE)	// heure de lecture du fichier
 // Choix d'un relevé exporté par la banque (vue d'un compte) ; fourni par App.
@@ -610,7 +611,7 @@ private fun TopBar(
 				ChromeButton(if (vHidden) LineIcons.EyeOff else LineIcons.Eye, if (vHidden) "Afficher les montants" else "Masquer les montants", inController::toggleHidden)
 			}
 			ChromeButton(if (inDark) LineIcons.Sun else LineIcons.Moon, if (inDark) "Apparence claire" else "Apparence sombre", { inController.setAppearance(if (inDark) ThemeMode.LIGHT else ThemeMode.DARK) })
-			if (inSpace.data.profiles.size > 1) ViewSwitcher(inSpace.data.profiles, inProfile, inController::setView)
+			if (inSpace.data.profiles.size > 1) ViewSwitcher(inSpace.data.profiles.sortedByName { it.name }, inProfile, inController::setView)
 		}
 	}
 }

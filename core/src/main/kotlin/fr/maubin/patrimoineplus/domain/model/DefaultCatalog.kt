@@ -36,9 +36,9 @@ object DefaultCatalog
 		Construit les catégories proposées, avec de nouveaux identifiants.
 	*/
 	fun categories(): List<Category> =
-		kExpenses.mapIndexed { inIndex, (inName, inIcon) ->
-			Category(UUID.randomUUID().toString(), inName, inIcon, CategoryKind.EXPENSE, inIndex)
-		} + kIncomes.mapIndexed { inIndex, (inName, inIcon) ->
-			Category(UUID.randomUUID().toString(), inName, inIcon, CategoryKind.INCOME, inIndex)
+		kExpenses.map { (inName, inIcon) ->
+			Category(UUID.randomUUID().toString(), inName, inIcon, CategoryKind.EXPENSE)
+		} + kIncomes.map { (inName, inIcon) ->
+			Category(UUID.randomUUID().toString(), inName, inIcon, CategoryKind.INCOME)
 		}
 }

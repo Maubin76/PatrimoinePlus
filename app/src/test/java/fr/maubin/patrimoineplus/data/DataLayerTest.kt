@@ -308,8 +308,10 @@ class DataLayerTest
 			postings = listOf(Posting("${inFrom.id}-out-$inCents", inFrom.id, -inCents), Posting("${inTo.id}-in-$inCents", inTo.id, inCents)))
 
 	/*
-		Création de comptes : règles appliquées, ordre d'affichage croissant,
-		champs enregistrés (établissement, part détenue).
+		Création de comptes : règles appliquées, ordre alphabétique (ordre 0)
+		tant que rien n'est réorganisé, puis ordre manuel (à partir de 1) ;
+		« Trier par nom » le remet ; champs enregistrés (établissement, part
+		détenue).
 	*/
 	@Test
 	fun accountsAreCreatedInApp() = runTest {
@@ -318,14 +320,19 @@ class DataLayerTest
 		val vFirst  = account("Courant", AccountType.CHECKING)					// premier compte
 		val vSecond = account("Joint", AccountType.CHECKING, 50)					// second compte
 		assertEquals(0, vFirst.sortOrder)
-		assertEquals(1, vSecond.sortOrder)
+		assertEquals(0, vSecond.sortOrder)
 		assertEquals(50, vSecond.sharePercent)
 		assertEquals("Banque", vSecond.institution)
 		fAccounts.update(vSecond.copy(name = "Compte joint", sharePercent = 40))
 		fAccounts.reorder(listOf(vSecond.id, vFirst.id))
 		val vAll = fAccounts.observeAccounts().first()							// comptes relus
 		assertEquals(listOf("Compte joint", "Courant"), vAll.map { it.name })
+		assertEquals(listOf(1, 2), vAll.map { it.sortOrder })
 		assertEquals(40, vAll.first().sharePercent)
+		val vThird = account("Apport", AccountType.CHECKING)						// ajouté à une liste réorganisée : à la fin
+		assertEquals(3, vThird.sortOrder)
+		fAccounts.sortByName()
+		assertEquals(listOf("Apport", "Compte joint", "Courant"), fAccounts.observeAccounts().first().map { it.name })
 	}
 
 	/*

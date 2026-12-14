@@ -15,6 +15,7 @@ import java.time.LocalDate
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
 
 /*
 	Dépôt des actifs, de leurs cours et des relevés de solde : tout ce qui
@@ -32,7 +33,7 @@ class MarketRepository @Inject constructor(
 	private val fStatements = inDb.statementDao()								// accès aux relevés
 
 	// Tous les actifs.
-	fun observeAssets(): Flow<List<Asset>> = fAssets.observeAll().map { inList -> inList.map { it.toDomain() } }
+	fun observeAssets(): Flow<List<Asset>> = fAssets.observeAll().map { inList -> inList.map { it.toDomain() }.sortedByName { it.name } }
 
 	// Tous les cours relevés.
 	fun observePrices(): Flow<List<AssetPrice>> = fAssets.observePrices().map { inList -> inList.map { it.toDomain() } }

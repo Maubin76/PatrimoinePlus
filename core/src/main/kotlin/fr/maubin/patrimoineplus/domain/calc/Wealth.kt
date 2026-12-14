@@ -138,7 +138,7 @@ fun wealthAt(
 	inDate     : LocalDate,
 	inPrices   : List<AssetPrice>
 ): Wealth =
-	Wealth(inDate, inAccounts.sortedBy { it.sortOrder }.map { accountValue(it, inLedger, inDate, inPrices) })
+	Wealth(inDate, inAccounts.inDisplayOrder().map { accountValue(it, inLedger, inDate, inPrices) })
 
 /*
 	Série mensuelle du patrimoine : une valeur par fin de mois, du mois de la

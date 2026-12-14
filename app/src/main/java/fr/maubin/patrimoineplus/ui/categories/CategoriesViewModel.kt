@@ -150,4 +150,13 @@ class CategoriesViewModel @Inject constructor(
 	{
 		viewModelScope.launch { inCategories.reorder(inItems.map { it.category.id }) }
 	}
+
+	/*
+		Remet les catégories d'une nature dans l'ordre alphabétique.
+		inKind : nature
+	*/
+	fun sortByName(inKind: CategoryKind)
+	{
+		viewModelScope.launch { inCategories.sortByName(inKind) }
+	}
 }

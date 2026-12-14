@@ -17,7 +17,8 @@ import fr.maubin.patrimoineplus.domain.calc.valuePortfolio
 import fr.maubin.patrimoineplus.domain.format.editableScaled
 import fr.maubin.patrimoineplus.domain.format.parseEuros
 import fr.maubin.patrimoineplus.domain.format.parseScaled
-import fr.maubin.patrimoineplus.ui.components.LemonPillButton
+import fr.maubin.patrimoineplus.ui.components.LemonPillButton
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
 
 private const val kNewAssetChoice = "__nouvel_actif__"							// choix « Nouvel actif… »
 
@@ -72,8 +73,9 @@ fun PricesPanel(
 {
 	val vSpace     by inController.workspace.collectAsState()				// données
 	val vPositions = remember(vSpace.data, inAccountId) {
-		valuePortfolio(Ledger(vSpace.data.transactions), inAccountId, vSpace.today, vSpace.data.prices).positions
-	}																			// positions détenues
+		val vAssets = vSpace.data.assets.associate { it.id to it.name }						// noms des actifs
+		valuePortfolio(Ledger(vSpace.data.transactions), inAccountId, vSpace.today, vSpace.data.prices).positions.sortedByName { vAssets[it.assetId].orEmpty() }
+	}																			// positions détenues, par nom
 	val vNames     = vSpace.data.assets.associate { it.id to it.name }		// noms des actifs
 	var vDate      by remember(inAccountId) { mutableStateOf<LocalDate?>(inController.today()) }	// date des cours ; null si illisible
 	val vStart     = remember(inAccountId) { vPositions.associate { it.assetId to editableScaled(it.unitPrice) } }	// cours proposés

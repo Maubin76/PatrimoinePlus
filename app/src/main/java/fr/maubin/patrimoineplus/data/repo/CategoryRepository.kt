@@ -14,6 +14,9 @@ import java.time.Clock
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import fr.maubin.patrimoineplus.domain.calc.inDisplayOrder
+import fr.maubin.patrimoineplus.domain.calc.nextOrder
+import kotlinx.coroutines.flow.first
 
 /*
 	Dépôt des catégories : création, modification, archivage, suppression
@@ -31,7 +34,7 @@ class CategoryRepository @Inject constructor(
 
 	// Toutes les catégories.
 	fun observeCategories(): Flow<List<Category>> =
-		fDao.observeAll().map { inList -> inList.map { it.toDomain() } }
+		fDao.observeAll().map { inList -> inList.map { it.toDomain() }.let { inAll -> CategoryKind.entries.flatMap { inKind -> inAll.filter { it.kind == inKind }.inDisplayOrder() } } }
 
 	/*
 		Crée une catégorie.
@@ -49,7 +52,8 @@ class CategoryRepository @Inject constructor(
 		{
 			return SaveResult.Rejected(listOf(SetupError.BlankName))
 		}
-		val vCategory = Category(UUID.randomUUID().toString(), inName.trim(), inIcon, inKind)	// nouvelle catégorie
+		val vOrder    = nextOrder(fDao.observeAll().first().map { it.toDomain() }.filter { it.kind == inKind }.map { it.sortOrder })	// rang : 0 tant que la nature est alphabétique
+		val vCategory = Category(UUID.randomUUID().toString(), inName.trim(), inIcon, inKind, vOrder)	// nouvelle catégorie
 		addAll(listOf(vCategory))
 		return SaveResult.Saved(vCategory.id)
 	}
@@ -111,14 +115,28 @@ class CategoryRepository @Inject constructor(
 		}
 
 	/*
-		Fixe l'ordre d'affichage des catégories (d'une même nature).
+		Fixe l'ordre d'affichage des catégories d'une même nature (ordre
+		manuel, à partir de 1).
 		inIds : identifiants, dans l'ordre voulu
 	*/
 	suspend fun reorder(inIds: List<String>)
 	{
 		val vNow = inClock.millis()												// horodatage
 		inDb.withTransaction {
-			inIds.forEachIndexed { inIndex, inId -> fDao.setSortOrder(inId, inIndex, vNow) }
+			inIds.forEachIndexed { inIndex, inId -> fDao.setSortOrder(inId, inIndex + 1, vNow) }
+		}
+	}
+
+	/*
+		Remet les catégories d'une nature dans l'ordre alphabétique : l'ordre
+		manuel est oublié.
+		inKind : nature
+	*/
+	suspend fun sortByName(inKind: CategoryKind)
+	{
+		val vNow = inClock.millis()												// horodatage
+		inDb.withTransaction {
+			fDao.observeAll().first().map { it.toDomain() }.filter { it.kind == inKind && it.sortOrder != 0 }.forEach { fDao.setSortOrder(it.id, 0, vNow) }
 		}
 	}
 

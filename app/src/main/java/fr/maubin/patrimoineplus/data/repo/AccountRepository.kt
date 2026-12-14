@@ -26,7 +26,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import fr.maubin.patrimoineplus.domain.calc.accountRemoval
 import kotlinx.coroutines.flow.first
-import fr.maubin.patrimoineplus.domain.model.Ownership
+import fr.maubin.patrimoineplus.domain.model.Ownership
+import fr.maubin.patrimoineplus.domain.calc.inDisplayOrder
+import fr.maubin.patrimoineplus.domain.calc.nextOrder
+import kotlinx.coroutines.flow.first
 
 
 /*
@@ -76,7 +79,7 @@ class AccountRepository @Inject constructor(
 
 	// Tous les comptes, dans l'ordre d'affichage.
 	fun observeAccounts(): Flow<List<Account>> =
-		fDao.observeAll().map { inList -> inList.map { it.toDomain() } }
+		fDao.observeAll().map { inList -> inList.map { it.toDomain() }.inDisplayOrder() }
 
 	/*
 		Crée un compte, placé en fin de liste, avec son solde initial éventuel.
@@ -113,7 +116,7 @@ class AccountRepository @Inject constructor(
 				type         = inType,
 				institution  = inInstitution?.trim()?.ifEmpty { null },
 				sharePercent = inShare,
-				sortOrder    = fDao.maxSortOrder() + 1,
+				sortOrder    = nextOrder(fDao.observeAll().first().map { it.sortOrder }),
 				owners       = inOwners
 			)
 			fDao.insert(vAccount.toEntity(vNow, vNow))
@@ -330,14 +333,26 @@ class AccountRepository @Inject constructor(
 		}
 
 	/*
-		Fixe l'ordre d'affichage des comptes.
+		Fixe l'ordre d'affichage des comptes (ordre manuel, à partir de 1).
 		inIds : identifiants, dans l'ordre voulu
 	*/
 	suspend fun reorder(inIds: List<String>)
 	{
 		val vNow = inClock.millis()												// horodatage
 		inDb.withTransaction {
-			inIds.forEachIndexed { inIndex, inId -> fDao.setSortOrder(inId, inIndex, vNow) }
+			inIds.forEachIndexed { inIndex, inId -> fDao.setSortOrder(inId, inIndex + 1, vNow) }
+		}
+	}
+
+	/*
+		Remet les comptes dans l'ordre alphabétique (par type, puis par nom) :
+		l'ordre manuel est oublié.
+	*/
+	suspend fun sortByName()
+	{
+		val vNow = inClock.millis()												// horodatage
+		inDb.withTransaction {
+			fDao.observeAll().first().filter { it.sortOrder != 0 }.forEach { fDao.setSortOrder(it.id, 0, vNow) }
 		}
 	}
 

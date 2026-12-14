@@ -59,7 +59,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
 import fr.maubin.patrimoineplus.ui.components.GhostButton
 import fr.maubin.patrimoineplus.ui.components.LemonPillButton
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Box
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
 
 /*
 	Verrou et sauvegarde, vus par l'écran des réglages.
@@ -418,7 +419,7 @@ private fun ProfilesSection(inActions: ProfilesActions)
 	var vNew by remember { mutableStateOf("") }										// nom du profil à ajouter
 	BorderedCard {
 		Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-			inActions.profiles.forEach { inProfile ->
+			inActions.profiles.sortedByName { it.name }.forEach { inProfile ->
 				var vName by remember(inProfile.id, inProfile.name) { mutableStateOf(inProfile.name) }	// nom saisi
 				Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
 					OutlinedTextField(vName, { vName = it }, singleLine = true, modifier = Modifier.weight(1f).semantics { contentDescription = "Nom du profil ${inProfile.name}" })

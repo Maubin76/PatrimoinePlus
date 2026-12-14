@@ -152,7 +152,7 @@ class BudgetUiTest
 		fCompose.onNodeWithContentDescription("Ajouter une ligne à Alex").assertExists()
 		fCompose.onNodeWithContentDescription("Cashflow", substring = true).assertTextOrDescription("Investissements · Alex")
 		capture(vApp, "32-budget-membres")
-		fCompose.onAllNodesWithContentDescription("Changer de membre").onFirst().performScrollTo().performClick()
+		fCompose.onAllNodesWithContentDescription("Changer de membre").onLast().performScrollTo().performClick()	// ligne de Moi (membres par nom : Alex, puis Moi)
 		fCompose.waitForIdle()
 		fCompose.onNodeWithText("Passer à Alex").performClick()
 		fCompose.waitForIdle()

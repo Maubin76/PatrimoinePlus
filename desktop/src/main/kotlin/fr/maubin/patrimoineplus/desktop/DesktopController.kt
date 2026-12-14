@@ -1500,6 +1500,25 @@ class DesktopController(
 	}
 
 	/*
+		Remet les comptes dans l'ordre alphabétique (par type, puis par nom),
+		en oubliant leur ordre manuel.
+	*/
+	fun sortAccountsByName()
+	{
+		edit { editor.sortAccountsByName(it) }
+	}
+
+	/*
+		Remet les catégories d'une nature dans l'ordre alphabétique, en
+		oubliant leur ordre manuel.
+		inKind : nature
+	*/
+	fun sortCategoriesByName(inKind: CategoryKind)
+	{
+		edit { editor.sortCategoriesByName(it, inKind) }
+	}
+
+	/*
 		Remplace les lignes du budget, sans toucher aux domaines ni aux comptes
 		suivis.
 		inLines : lignes

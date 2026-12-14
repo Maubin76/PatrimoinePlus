@@ -207,8 +207,9 @@ class DesktopEditingTest
 		type("Nom", "Cadeaux")
 		fCompose.onNodeWithText("Enregistrer").performClick()
 		fCompose.waitForIdle()
-		val vExpenses = vApp.workspace.value.data.categories.filter { it.kind.name == "EXPENSE" }.sortedBy { it.sortOrder }	// dépenses
-		assertEquals("Cadeaux", vExpenses.last().name)
+		val vExpenses = vApp.workspace.value.data.categories.filter { it.kind.name == "EXPENSE" }	// dépenses, dans l'ordre d'affichage
+		assertEquals(vExpenses.map { it.name }.sortedWith(fr.maubin.patrimoineplus.domain.calc.kNameOrder), vExpenses.map { it.name })	// par nom
+		assertEquals(listOf(0), vExpenses.filter { it.name == "Cadeaux" }.map { it.sortOrder }.distinct())	// à sa place alphabétique
 	}
 
 	/*

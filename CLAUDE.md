@@ -152,7 +152,7 @@ construction. Seule la mise en page diffère.
 |---|---|
 | `MainActivity.kt`, `PatrimoineApplication.kt` | entrée de l'appli |
 | `di/` | modules Hilt (horloge, base, réglages, source de cours) |
-| `data/db/` | base **Room** (`PatrimoineDatabase`, version 8, schémas exportés dans `app/schemas`) |
+| `data/db/` | base **Room** (`PatrimoineDatabase`, version 9, schémas exportés dans `app/schemas`) |
 | `data/repo/` | dépôts ; toute opération passe par `TransactionValidator` |
 | `data/settings/` | réglages DataStore (`SettingsRepository`) |
 | `data/link/`, `data/sync/` | synchro Wi-Fi côté téléphone (`WifiSyncer`, `WifiSyncWorker`, `SyncStore`) |
@@ -180,6 +180,12 @@ construction. Seule la mise en page diffère.
 
 - **Aucun solde ni total stocké** : tout est recalculé par `domain` à partir
   des opérations.
+- **Listes triées par nom** (`domain/calc/Ordering.kt` : `kNameOrder`,
+  `inDisplayOrder`, `sortedByName`) : comptes par type puis nom, catégories,
+  actifs, profils (affichage seulement), thèmes, lignes du budget, objectifs ;
+  ordre manuel = ordres non nuls, « Trier par nom » les remet à 0. Ne jamais
+  utiliser la liste des profils triée par nom pour une règle du « premier
+  profil ».
 - **Montants en centimes (`Long`)**, jamais en virgule flottante. Quantités et
   cours en **dix-millièmes** (`kQuantityScale`, `kPriceScale`). Arrondi
   commercial symétrique (`roundDiv`).
@@ -203,7 +209,7 @@ construction. Seule la mise en page diffère.
 ### Formats et compatibilité
 
 - **Fichier d'échange** = classeur Excel (`core/data/backup`).
-  `kBackupVersion` (actuellement **10**) dans `BackupFormat.kt` : à augmenter
+  `kBackupVersion` (actuellement **11**) dans `BackupFormat.kt` : à augmenter
   à chaque changement de format, avec lecture des formats antérieurs
   conservée. La CI lit cette constante pour écrire « Format d'échange : N »
   dans les notes de release ; les applis s'en servent pour exiger la mise à

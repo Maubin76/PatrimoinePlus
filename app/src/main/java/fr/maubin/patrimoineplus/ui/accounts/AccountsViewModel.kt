@@ -186,6 +186,14 @@ class AccountsViewModel @Inject constructor(
 	}
 
 	/*
+		Remet les comptes dans l'ordre alphabétique (par type, puis par nom).
+	*/
+	fun sortByName()
+	{
+		viewModelScope.launch { inAccounts.sortByName() }
+	}
+
+	/*
 		Traduit le résultat d'un enregistrement en erreurs de formulaire.
 		inResult : résultat
 	*/

@@ -50,7 +50,8 @@ import fr.maubin.patrimoineplus.domain.rules.ownersError
 import fr.maubin.patrimoineplus.data.backup.ThemeDto
 import fr.maubin.patrimoineplus.domain.calc.themeError
 import fr.maubin.patrimoineplus.domain.calc.hexOf
-import fr.maubin.patrimoineplus.domain.calc.parseHexColor
+import fr.maubin.patrimoineplus.domain.calc.parseHexColor
+import fr.maubin.patrimoineplus.domain.calc.nextOrder
 
 private const val kPositiveValues = "Quantité et cours doivent être positifs."		// refus d'une valeur nulle ou négative
 
@@ -137,7 +138,7 @@ class DataEditor(
 			type         = inType.name,
 			institution  = inInstitution?.trim()?.ifEmpty { null },
 			sharePercent = vOwners.sumOf { it.percent },
-			sortOrder    = (inFile.accounts.maxOfOrNull { it.sortOrder } ?: -1) + 1,
+			sortOrder    = nextOrder(inFile.accounts.map { it.sortOrder }),
 			archived     = false,
 			createdAt    = vNow,
 			updatedAt    = vNow,
@@ -481,12 +482,23 @@ class DataEditor(
 		inIds  : List<String>
 	): EditResult
 	{
-		val vRanks = ranks(inIds, inFile.accounts.sortedBy { it.sortOrder }.map { it.id })	// nouveaux rangs
+		val vRanks = ranks(inIds, inFile.toDataSet().accounts.map { it.id })				// nouveaux rangs (les autres dans leur ordre d'affichage)
 		val vNow   = now()															// horodatage
 		return EditResult.Done(inFile.copy(accounts = inFile.accounts.map { inAccount ->
 			val vIndex = vRanks.getValue(inAccount.id)								// nouveau rang
 			if (vIndex != inAccount.sortOrder) inAccount.copy(sortOrder = vIndex, updatedAt = vNow) else inAccount
 		}))
+	}
+
+	/*
+		Remet les comptes dans l'ordre alphabétique (par type, puis par nom) :
+		l'ordre manuel est oublié.
+		inFile : contenu
+	*/
+	fun sortAccountsByName(inFile: BackupFile): EditResult
+	{
+		val vNow = now()																// horodatage
+		return EditResult.Done(inFile.copy(accounts = inFile.accounts.map { if (it.sortOrder != 0) it.copy(sortOrder = 0, updatedAt = vNow) else it }))
 	}
 
 	// ---------- Catégories ----------
@@ -508,7 +520,7 @@ class DataEditor(
 		if (inName.isBlank()) return refused(SetupError.BlankName)
 		val vNow = now()															// horodatage
 		val vCategory = CategoryDto(inNewId(), inName.trim(), inIcon, inKind.name,
-			(inFile.categories.filter { it.kind == inKind.name }.maxOfOrNull { it.sortOrder } ?: -1) + 1, false, vNow, vNow)	// nouvelle catégorie
+			nextOrder(inFile.categories.filter { it.kind == inKind.name }.map { it.sortOrder }), false, vNow, vNow)	// nouvelle catégorie
 		return EditResult.Done(inFile.copy(categories = inFile.categories + vCategory), vCategory.id)
 	}
 
@@ -585,12 +597,27 @@ class DataEditor(
 	): EditResult
 	{
 		val vKind  = inFile.categories.firstOrNull { it.id in inIds }?.kind		// nature réordonnée
-		val vRanks = ranks(inIds, inFile.categories.filter { it.kind == vKind }.sortedBy { it.sortOrder }.map { it.id })	// nouveaux rangs
+		val vRanks = ranks(inIds, inFile.toDataSet().categories.filter { it.kind.name == vKind }.map { it.id })	// nouveaux rangs (les autres dans leur ordre d'affichage)
 		val vNow   = now()															// horodatage
 		return EditResult.Done(inFile.copy(categories = inFile.categories.map { inCategory ->
 			val vIndex = vRanks[inCategory.id] ?: return@map inCategory				// nouveau rang (autre nature : inchangé)
 			if (vIndex != inCategory.sortOrder) inCategory.copy(sortOrder = vIndex, updatedAt = vNow) else inCategory
 		}))
+	}
+
+	/*
+		Remet les catégories d'une nature dans l'ordre alphabétique : l'ordre
+		manuel est oublié.
+		inFile : contenu
+		inKind : nature
+	*/
+	fun sortCategoriesByName(
+		inFile : BackupFile,
+		inKind : CategoryKind
+	): EditResult
+	{
+		val vNow = now()																// horodatage
+		return EditResult.Done(inFile.copy(categories = inFile.categories.map { if (it.kind == inKind.name && it.sortOrder != 0) it.copy(sortOrder = 0, updatedAt = vNow) else it }))
 	}
 
 	// ---------- Opérations ----------
@@ -966,8 +993,9 @@ class DataEditor(
 		ValidationError.BreaksLaterSale(inSale.transaction.label, inSale.transaction.date).message
 
 	/*
-		Rangs d'une liste réordonnée : les éléments donnés d'abord, dans
-		l'ordre voulu, puis les autres (archivés…) dans leur ordre actuel.
+		Rangs d'une liste réordonnée, à partir de 1 (un ordre non nul marque
+		l'ordre manuel) : les éléments donnés d'abord, dans l'ordre voulu, puis
+		les autres (archivés…) dans leur ordre actuel.
 		inIds     : identifiants, dans l'ordre voulu
 		inCurrent : tous les identifiants, dans l'ordre actuel
 	*/
@@ -975,7 +1003,7 @@ class DataEditor(
 		inIds     : List<String>,
 		inCurrent : List<String>
 	): Map<String, Int> =
-		(inIds.filter { it in inCurrent } + inCurrent.filterNot { it in inIds }).withIndex().associate { it.value to it.index }
+		(inIds.filter { it in inCurrent } + inCurrent.filterNot { it in inIds }).withIndex().associate { it.value to it.index + 1 }
 
 	/*
 		Instant présent (ms).

@@ -32,6 +32,7 @@ import fr.maubin.patrimoineplus.domain.calc.kDefaultProfileId
 import fr.maubin.patrimoineplus.ui.components.accountLabel
 import fr.maubin.patrimoineplus.ui.components.GhostButton
 import fr.maubin.patrimoineplus.ui.components.LemonPillButton
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
 
 /*
 	Création ou modification d'un compte dans le panneau latéral : nom, type
@@ -148,7 +149,7 @@ fun AccountPanel(
 		Picker("Type", AccountType.entries.map { it to typeChoice(it) }, vForm.type, { vForm = vForm.copy(type = it) }, inEnabled = vOps == 0)
 		if (vOps > 0) Text("Le type ne change plus : le compte a des opérations.")
 		FormField(vForm.institution, { vForm = vForm.copy(institution = it) }, if (vForm.type.isProperty) "Description (facultatif)" else "Établissement (facultatif)")
-		val vProfiles = vSpace.data.profiles												// propriétaires possibles
+		val vProfiles = vSpace.data.profiles.sortedByName { it.name }						// propriétaires possibles, par nom
 		vProfiles.forEachIndexed { inIndex, inProfile ->
 			FormField(
 				inValue    = vForm.owners[inProfile.id].orEmpty(),

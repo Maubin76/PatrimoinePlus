@@ -68,6 +68,7 @@ import fr.maubin.patrimoineplus.ui.shell.LocalViewChip
 import fr.maubin.patrimoineplus.ui.components.GhostButton
 import fr.maubin.patrimoineplus.ui.components.StatusChip
 import fr.maubin.patrimoineplus.ui.components.Tone
+import fr.maubin.patrimoineplus.domain.calc.hasManualOrder
 
 /*
 	Onglet des comptes : liste réordonnable avec la valeur de chaque compte,
@@ -97,6 +98,7 @@ fun AccountsScreen(
 		inOnAdd          = { vCreating = inViewModel.newForm() },
 		inOnOpen         = { inOnOpenAccount(it.account.id) },
 		inOnReorder      = inViewModel::reorder,
+		inOnSortByName   = inViewModel::sortByName,
 		inExtra          = {
 			Spacer(Modifier.height(32.dp))
 			RecurrencesSection(vPlan.recurrences, vPlan.accounts, vPlan.categories, inPlanning.today(), { vRec = inPlanning.newForm() }) { vRec = editRecurrenceForm(it, vPlan.categories) }
@@ -199,6 +201,7 @@ fun AccountDeletion(
 	inOnAdd          : ouvre la création d'un compte
 	inOnOpen         : ouvre la vue d'un compte
 	inOnReorder      : enregistre un nouvel ordre des comptes actifs
+	inOnSortByName   : remet l'ordre alphabétique (proposé quand les comptes ont été réorganisés)
 	inExtra          : contenu ajouté après les comptes (opérations récurrentes)
 */
 @Composable
@@ -208,6 +211,7 @@ fun AccountsContent(
 	inOnAdd          : () -> Unit,
 	inOnOpen         : (AccountItem) -> Unit,
 	inOnReorder      : (List<AccountItem>) -> Unit,
+	inOnSortByName   : () -> Unit = {},
 	inExtra          : @Composable ColumnScope.() -> Unit = {}
 )
 {
@@ -250,12 +254,15 @@ fun AccountsContent(
 				BorderedCard {
 					ReorderableColumn(inState.active, { it.account.id }, inOnReorder) { inItem -> AccountRow(inItem, inOnOpen) }
 				}
-				Text(
-					text     = "Appui long sur un compte pour le déplacer.",
-					style    = MaterialTheme.typography.bodySmall,
-					color    = MaterialTheme.colorScheme.onSurfaceVariant,
-					modifier = Modifier.padding(start = 4.dp, top = 8.dp)
-				)
+				Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+					Text(
+						text     = "Appui long sur un compte pour le déplacer.",
+						style    = MaterialTheme.typography.bodySmall,
+						color    = MaterialTheme.colorScheme.onSurfaceVariant,
+						modifier = Modifier.weight(1f)
+					)
+					if (hasManualOrder((inState.active + inState.archived).map { it.account.sortOrder })) TextButton(onClick = inOnSortByName) { Text("Trier par nom") }
+				}
 			}
 			Spacer(Modifier.height(16.dp))
 			AddButton("Ajouter un compte", inOnAdd)

@@ -74,7 +74,8 @@ import fr.maubin.patrimoineplus.ui.settings.WifiSyncSection
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import fr.maubin.patrimoineplus.ui.components.BackdropSettings
+import fr.maubin.patrimoineplus.ui.components.BackdropSettings
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
 
 private const val kSlideMillis = 260									// entrée et sortie de la vue d'un compte
 
@@ -206,7 +207,7 @@ private fun MainTabs(
 		vOpen(TopLevelDestination.Home)
 	}
 
-	CompositionLocalProvider(LocalViewChip provides { ViewChip(vView.profiles, vView.profile, vProfiles::setView) }) {
+	CompositionLocalProvider(LocalViewChip provides { ViewChip(vView.profiles.sortedByName { it.name }, vView.profile, vProfiles::setView) }) {
 	AppFrame(
 		inPosition = { pagerPosition(vPager) },
 		inSelected = TopLevelDestination.entries[vPager.currentPage],

@@ -119,8 +119,7 @@ class GoalsTest
 
 	/*
 		Montant à la main et objectifs à cocher : échéance dépassée, à faire,
-		fait ; ordre : en cours par échéance, puis terminés dans l'ordre de
-		saisie.
+		fait ; ordre : par intitulé, à la française.
 	*/
 	@Test
 	fun manualTasksAndOrder()
@@ -136,7 +135,7 @@ class GoalsTest
 			Goal("mensuel", GoalKind.MONTHLY, "500 €/mois", eur(500.0))
 		))																					// objectifs
 		val vViews = evaluateGoals(vGoals, kData, kToday)									// évalués
-		assertEquals(listOf("apport", "livret", "afaire", "patrimoine", "taux", "fait", "type", "mensuel"), vViews.map { it.goal.id })
+		assertEquals(listOf("patrimoine", "mensuel", "taux", "apport", "afaire", "type", "livret", "fait"), vViews.map { it.goal.id })	// par intitulé
 		val vById = vViews.associateBy { it.goal.id }										// par identifiant
 		assertEquals(GoalStatus.OVERDUE, vById.getValue("apport").status)
 		assertEquals(25, vById.getValue("apport").progress)

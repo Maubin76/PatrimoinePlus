@@ -184,7 +184,7 @@ class PositionRulesTest
 		val vData     = DataSet(listOf(kChecking.copy(sortOrder = 0), vArchived, kLivret.copy(sortOrder = 2), kPea.copy(sortOrder = 3)), emptyList(), emptyList(), emptyList(), emptyList(), emptyList())	// comptes
 		val vFile     = done(kEditor.reorderAccounts(backupFileOf(vData), listOf(kPea.id, kLivret.id, kChecking.id)))	// nouvel ordre
 		val vRanks    = vFile.accounts.associate { it.id to it.sortOrder }			// rangs
-		assertEquals(listOf(0, 1, 2, 3), vRanks.values.sorted())
+		assertEquals(listOf(1, 2, 3, 4), vRanks.values.sorted())										// ordre manuel : à partir de 1
 		assertEquals(listOf(kPea.id, kLivret.id, kChecking.id, "vieux"), vFile.accounts.sortedBy { it.sortOrder }.map { it.id })
 	}
 }

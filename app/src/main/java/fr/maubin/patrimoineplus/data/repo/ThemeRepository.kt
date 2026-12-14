@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.map
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
 
 /*
 	Thèmes de couleurs créés par l'utilisateur, sur le téléphone : lecture,
@@ -30,7 +31,7 @@ class ThemeRepository @Inject constructor(
 		Thèmes, suivis.
 	*/
 	fun observeThemes(): Flow<List<CustomTheme>> =
-		fDao.observeThemes().map { inList -> inList.map { CustomTheme(it.id, it.name, it.colors.split(";")) } }
+		fDao.observeThemes().map { inList -> inList.map { CustomTheme(it.id, it.name, it.colors.split(";")) }.sortedByName { it.name } }
 
 	/*
 		Crée ou modifie un thème : nom libre et non vide, cinq couleurs

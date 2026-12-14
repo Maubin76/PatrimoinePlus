@@ -70,7 +70,8 @@ import fr.maubin.patrimoineplus.domain.calc.PropertyNet
 import fr.maubin.patrimoineplus.ui.components.ProportionChart
 import fr.maubin.patrimoineplus.ui.components.ProportionToggle
 import fr.maubin.patrimoineplus.ui.components.GhostButton
-import fr.maubin.patrimoineplus.ui.components.LemonPillButton
+import fr.maubin.patrimoineplus.ui.components.LemonPillButton
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
 
 private val kShortDate = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRANCE)	// date courte
 
@@ -174,7 +175,7 @@ fun PositionsSection(
 		{
 			EmptyState(inTitle = "Aucune position", inBody = "Saisissez un ordre d’achat avec « + », ou ajoutez vos positions initiales ci-dessous.")
 		}
-		vLines.forEachIndexed { inIndex, inLine ->
+		vLines.sortedByName { inPortfolio.names[it.position.assetId].orEmpty() }.forEachIndexed { inIndex, inLine ->
 			if (inIndex > 0)
 			{
 				HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -391,7 +392,7 @@ fun PricesSheet(
 	var vError  by remember { mutableStateOf<String?>(null) }				// erreur affichée
 	FormSheet(inTitle = "Mettre à jour les cours", inOnDismiss = inOnDismiss, inDirty = vValues != vStart) {
 		DateInput(vDate, { vDate = it }, "Date des cours")
-		inPositions.forEach { inPosition ->
+		inPositions.sortedByName { inNames[it.assetId].orEmpty() }.forEach { inPosition ->
 			OutlinedTextField(
 				value           = vValues[inPosition.assetId].orEmpty(),
 				onValueChange   = { inText -> vValues = vValues + (inPosition.assetId to inText.filter { it.isDigit() || it in ",. " }) },
