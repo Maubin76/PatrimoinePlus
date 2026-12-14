@@ -660,8 +660,15 @@ bord** de pilotage plutôt qu'une suite d'écrans.
   plusieurs dépenses ou revenus d'un coup, ou les **supprimer** (confirmé ;
   refusé si une vente devenait impossible).
 - **Opérations › Saisie rapide** (pilule ; la page continue avec les récurrences et les mensualités) : dépenses et revenus en série dans une
-  grille au clavier (Tab, Entrée pour une nouvelle ligne, Ctrl+Entrée pour tout
-  enregistrer) ; catégorie proposée d'après le libellé ; montant sans signe =
+  grille au clavier (Entrée pour une nouvelle ligne, Ctrl+Entrée pour tout
+  enregistrer) ; **Tab** passe d'une case à l'autre, compte et catégorie
+  compris (`MenuCell` : soulignée quand elle a le focus, premières lettres
+  tapées pour choisir, sans accents, majuscules ni espaces, « ali » →
+  Alimentation ; Entrée, Espace ou ↓ ouvrent la liste, le focus revient
+  sur la case après un choix), du montant à la date de la ligne suivante ;
+  Tab après le montant de la dernière ligne crée une ligne vide, curseur
+  sur sa date ; la croix de suppression est hors du parcours au clavier ;
+  comptes et catégories dans l'ordre d'affichage ; catégorie proposée d'après le libellé ; montant sans signe =
   dépense, « + » = entrée ; tout est contrôlé puis enregistré en une fois.
 - **Bilan › Bilan annuel** (pilule) : patrimoine au début et à la fin de
   l'année (avoirs et crédits restant dus), comptes, revenus et dépenses par

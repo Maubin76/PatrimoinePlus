@@ -31,6 +31,14 @@ import java.nio.file.Files
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import androidx.compose.ui.test.KeyInjectionScope
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.asSkiaBitmap
 
 /*
 	Saisie rapide, bilan annuel et projection dans l'interface du PC (sans
@@ -102,6 +110,54 @@ class PlanningUiTest
 		assertTrue(vAfter.any { it.label == "Courses" && it.categoryId == vFood && it.postings.single().amountCents == -1_230L })
 		assertTrue(vAfter.any { it.label == "Salaire" && it.postings.single().amountCents == 10_000L && it.date.toString() == "2026-10-10" })
 		assertEquals(1, vApp.batch.value.size)
+	}
+
+	/*
+		Saisie rapide entièrement au clavier : Tab de la date au compte (choisi
+		en tapant « liv »), au libellé, à la catégorie (« ali »), au montant ;
+		Tab après le dernier montant crée une ligne vide, curseur sur sa date ;
+		Tab après le montant d'une autre ligne va à la date de la suivante, sans
+		nouvelle ligne ; ↓ ouvre la liste des comptes, flèches et Entrée
+		choisissent, le focus reste sur la case et Tab continue au libellé.
+		Capture 14-saisie-clavier.png (catégorie atteinte au clavier).
+	*/
+	@Test
+	fun batchKeyboard()
+	{
+		val vApp    = demo()															// démonstration
+		vApp.show(Screen.OPERATIONS)
+		fCompose.setContent { App(vApp) { null } }
+		fCompose.waitForIdle()
+		val vData   = vApp.workspace.value.data											// données de démonstration
+		val vFields = { fCompose.onAllNodes(hasSetTextAction()) }						// champs de la grille
+		val vKeys   = { inKeys: KeyInjectionScope.() -> Unit -> fCompose.onAllNodes(isRoot()).let { it[it.fetchSemanticsNodes().size - 1] }.performKeyInput(inKeys); fCompose.waitForIdle() }	// touches, au menu ouvert s'il y en a un
+		val vName   = { inId: String? -> (vData.accounts.map { it.id to it.name } + vData.categories.map { it.id to it.name }).toMap()[inId] }	// nom d'un compte ou d'une catégorie
+		vFields()[0].performClick()
+		vKeys { pressKey(Key.Tab); pressKey(Key.L); pressKey(Key.I); pressKey(Key.V) }
+		assertEquals("Livret A", vName(vApp.batch.value[0].accountId))
+		vKeys { pressKey(Key.Tab) }
+		vFields()[1].assertIsFocused().performTextInput("Courses")
+		vKeys { pressKey(Key.Tab); pressKey(Key.A); pressKey(Key.L); pressKey(Key.I) }
+		assertEquals("Alimentation", vName(vApp.batch.value[0].categoryId))
+		File("build/captures-desktop").apply { mkdirs() }.resolve("14-saisie-clavier.png").writeBytes(org.jetbrains.skia.Image.makeFromBitmap(fCompose.onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+		vKeys { pressKey(Key.Tab) }
+		vFields()[2].assertIsFocused().performTextInput("12,30")
+		vKeys { pressKey(Key.Tab) }
+		assertEquals(2, vApp.batch.value.size)											// dernière ligne : une ligne vide de plus
+		vFields()[3].assertIsFocused()
+		assertTrue(vApp.batch.value[1].isBlank)
+		vFields()[2].performClick()
+		vKeys { pressKey(Key.Tab) }
+		assertEquals(2, vApp.batch.value.size)											// pas la dernière : ligne suivante
+		vFields()[3].assertIsFocused()
+		val vBefore = vApp.batch.value[1].accountId										// compte de la nouvelle ligne
+		vKeys { pressKey(Key.Tab); pressKey(Key.DirectionDown) }
+		fCompose.onAllNodes(isPopup()).assertCountEquals(1)
+		vKeys { pressKey(Key.DirectionDown); pressKey(Key.DirectionDown); pressKey(Key.Enter) }
+		fCompose.onAllNodes(isPopup()).assertCountEquals(0)
+		assertTrue(vBefore != vApp.batch.value[1].accountId)
+		vKeys { pressKey(Key.Tab) }
+		vFields()[4].assertIsFocused()
 	}
 
 	/*

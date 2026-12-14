@@ -48,7 +48,19 @@ import androidx.compose.ui.graphics.luminance
 import fr.maubin.patrimoineplus.ui.components.isGlass
 import fr.maubin.patrimoineplus.ui.components.glassPanel
 import fr.maubin.patrimoineplus.ui.components.glassWell
-import fr.maubin.patrimoineplus.ui.components.FloatingSurface
+import fr.maubin.patrimoineplus.ui.components.FloatingSurface
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
+import fr.maubin.patrimoineplus.domain.calc.fold
 
 val kTileGap = 20.dp																// espace entre deux tuiles
 
@@ -213,7 +225,13 @@ fun CellField(
 }
 
 /*
-	Case à choix (compte, catégorie) : bouton discret et menu.
+	Case à choix (compte, catégorie) : bouton discret et menu, utilisable au
+	clavier. Atteinte par Tab, elle se souligne à l'encre ; Entrée, Espace
+	ou ↓ ouvrent le menu ; taper les premières lettres d'un choix le
+	sélectionne directement (« ali » → Alimentation, « comptej » → Compte
+	joint ; les lettres tapées à moins d'une seconde d'intervalle
+	s'ajoutent, sans tenir compte des accents, des majuscules ni des
+	espaces). Après un choix, le focus reste sur la case.
 	inText     : texte affiché
 	inOptions  : choix (valeur, texte)
 	inOnSelect : nouveau choix
@@ -229,16 +247,50 @@ fun MenuCell(
 	inMuted    : Boolean = false
 )
 {
-	var vOpen by remember { mutableStateOf(false) }										// menu ouvert
-	Box(inModifier) {
-		androidx.compose.material3.TextButton(onClick = { vOpen = true }, modifier = Modifier.fillMaxWidth()) {
-			Text(inText, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (inMuted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth())
+	var vOpen    by remember { mutableStateOf(false) }									// menu ouvert
+	var vFocused by remember { mutableStateOf(false) }									// case atteinte au clavier ou cliquée
+	var vTyped   by remember { mutableStateOf("") }										// lettres tapées pour choisir
+	var vLast    by remember { mutableStateOf(0L) }										// instant de la dernière lettre, en ms
+	val vFocus   = remember { FocusRequester() }										// focus de la case
+	val vColors  = MaterialTheme.colorScheme												// palette courante
+	Column(inModifier) {
+		Box {
+			androidx.compose.material3.TextButton(
+				onClick  = { vOpen = true },
+				modifier = Modifier
+					.fillMaxWidth()
+					.focusRequester(vFocus)
+					.onFocusChanged { vFocused = it.isFocused }
+					.onPreviewKeyEvent { inEvent ->
+						val vChar = inEvent.utf16CodePoint.takeIf { it > 0 }?.toChar()				// caractère tapé
+						when
+						{
+							inEvent.type != KeyEventType.KeyDown || inEvent.isCtrlPressed || inEvent.isAltPressed -> false
+							inEvent.key == Key.DirectionDown                                                     -> { vOpen = true; true }
+							vChar != null && vChar.isLetterOrDigit()                                             ->
+							{
+								val vNow = System.currentTimeMillis()												// instant de la lettre (rythme de la frappe)
+								vTyped = (if (vNow - vLast < 1_000L) vTyped else "") + vChar
+								vLast  = vNow
+								inOptions.firstOrNull { fold(it.second).replace(" ", "").startsWith(fold(vTyped)) }?.let { inOnSelect(it.first) }
+								true
+							}
+							else -> false
+						}
+					}
+			) {
+				Text(inText, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (inMuted) vColors.onSurfaceVariant else vColors.onSurface, modifier = Modifier.fillMaxWidth())
+			}
+			androidx.compose.material3.DropdownMenu(expanded = vOpen, onDismissRequest = { vOpen = false; runCatching { vFocus.requestFocus() } }) {
+				inOptions.forEach { (inValue, inLabel) ->
+					androidx.compose.material3.DropdownMenuItem(text = { Text(inLabel) }, onClick = { vOpen = false; inOnSelect(inValue); runCatching { vFocus.requestFocus() } })
+				}
+			}
 		}
-		androidx.compose.material3.DropdownMenu(expanded = vOpen, onDismissRequest = { vOpen = false }) {
-			inOptions.forEach { (inValue, inLabel) -> androidx.compose.material3.DropdownMenuItem(text = { Text(inLabel) }, onClick = { vOpen = false; inOnSelect(inValue) }) }
-		}
+		androidx.compose.material3.HorizontalDivider(thickness = 2.dp, color = if (vFocused) vColors.onSurface else Color.Transparent)	// soulignée quand elle a le focus
 	}
 }
+
 
 /*
 	Carte flottante (réglages, listes) : surface flottante pleine largeur,

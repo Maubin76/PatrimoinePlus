@@ -58,11 +58,16 @@ import fr.maubin.patrimoineplus.ui.icons.LineIcons
 import fr.maubin.patrimoineplus.ui.components.accountLabel
 import fr.maubin.patrimoineplus.ui.components.GhostButton
 import fr.maubin.patrimoineplus.ui.components.LemonPillButton
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.key.isShiftPressed
+import fr.maubin.patrimoineplus.domain.calc.inDisplayOrder
 
 /*
 	Saisie rapide : dépenses et revenus en série, dans une grille au clavier.
-	Tab passe d'une case à l'autre, Entrée ajoute une ligne (curseur sur sa
-	date), Ctrl+Entrée enregistre tout. La catégorie est proposée d'après le
+	Tab passe d'une case à l'autre (compte et catégorie compris, choisis au
+	clavier), du montant à la date de la ligne suivante, et crée une ligne
+	vide après le montant de la dernière ; Entrée ajoute une ligne (curseur
+	sur sa date), Ctrl+Entrée enregistre tout. La catégorie est proposée d'après le
 	libellé ; montant sans signe = dépense, « + » = entrée. Tout est contrôlé
 	puis enregistré en une fois ; les lignes refusées montrent leur erreur.
 	Les lignes restent si l'on change d'écran. Section de l'écran Opérations.
@@ -95,6 +100,17 @@ fun BatchSection(
 	}
 
 	/*
+		Tab après le montant d'une ligne : date de la ligne suivante, ou
+		nouvelle ligne vide après la dernière.
+		inRow : ligne quittée
+	*/
+	fun tabOut(inRow: BatchRow)
+	{
+		val vNext = vRows.getOrNull(vRows.indexOfFirst { it.key == inRow.key } + 1)		// ligne suivante
+		if (vNext == null) addRow(inRow) else runCatching { vFocus[vNext.key]?.requestFocus() }
+	}
+
+	/*
 		Enregistre toutes les lignes.
 	*/
 	fun save()
@@ -113,7 +129,7 @@ fun BatchSection(
 	) {
 		Column {
 			Text("Saisie rapide", style = MaterialTheme.typography.headlineSmall)
-			Text("Tab : case suivante · Entrée : nouvelle ligne · Ctrl+Entrée : tout enregistrer. Montant sans signe = dépense ; « + » devant = entrée (revenu, remboursement).", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+			Text("Tab : case suivante (Tab après le dernier montant : nouvelle ligne) · compte et catégorie : premières lettres, ou Entrée pour la liste · Entrée : nouvelle ligne · Ctrl+Entrée : tout enregistrer. Montant sans signe = dépense ; « + » devant = entrée (revenu, remboursement).", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 		}
 		Tile(
 			inTitle  = "${vFilled.size} ligne(s) à enregistrer",
@@ -145,6 +161,7 @@ fun BatchSection(
 					inFocus    = vRequester,
 					inOnChange = vUpdate,
 					inOnEnter  = { addRow(inRow) },
+					inOnTabOut = { tabOut(inRow) },
 					inOnRemove = if (vRows.size > 1) { { inController.setBatch(vRows.filterNot { it.key == inRow.key }); vErrors.remove(inRow.key) } } else null
 				)
 			}
@@ -167,7 +184,8 @@ fun BatchSection(
 	inFocus    : focus de la date
 	inOnChange : modification
 	inOnEnter  : Entrée : nouvelle ligne
-	inOnRemove : suppression ; null pour la dernière ligne restante
+	inOnTabOut : Tab après le montant : ligne suivante, ou nouvelle ligne
+	inOnRemove : suppression (hors du parcours au clavier) ; null pour la dernière ligne restante
 */
 @Composable
 private fun BatchLine(
@@ -177,6 +195,7 @@ private fun BatchLine(
 	inFocus    : FocusRequester,
 	inOnChange : (BatchRow) -> Unit,
 	inOnEnter  : () -> Unit,
+	inOnTabOut : () -> Unit,
 	inOnRemove : (() -> Unit)?
 )
 {
@@ -185,26 +204,29 @@ private fun BatchLine(
 	val vEnter    = Modifier.onPreviewKeyEvent { inEvent ->
 		if (inEvent.type == KeyEventType.KeyDown && !inEvent.isCtrlPressed && (inEvent.key == Key.Enter || inEvent.key == Key.NumPadEnter)) { inOnEnter(); true } else false
 	}																					// Entrée : nouvelle ligne
+	val vTabOut   = Modifier.onPreviewKeyEvent { inEvent ->
+		if (inEvent.type == KeyEventType.KeyDown && inEvent.key == Key.Tab && !inEvent.isShiftPressed && !inEvent.isCtrlPressed) { inOnTabOut(); true } else false
+	}																					// Tab après le montant : ligne suivante
 	Column {
 		Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
 			CellField(inRow.date, { inOnChange(inRow.copy(date = it)) }, Modifier.weight(1f).padding(end = 12.dp).focusRequester(inFocus).then(vEnter), inPlaceholder = "JJ/MM/AAAA")
 			MenuCell(
 				inText     = vData.accounts.firstOrNull { it.id == inRow.accountId }?.name ?: "Compte…",
-				inOptions  = vData.accounts.filterNot { it.archived || it.type.isProperty }.map { it.id to accountLabel(it) },
+				inOptions  = vData.accounts.filterNot { it.archived || it.type.isProperty }.inDisplayOrder().map { it.id to accountLabel(it) },
 				inOnSelect = { inOnChange(inRow.copy(accountId = it)) },
 				inModifier = Modifier.weight(1.4f).padding(end = 12.dp)
 			)
 			CellField(inRow.label, { inOnChange(inRow.copy(label = it)) }, Modifier.weight(2.6f).padding(end = 12.dp).then(vEnter), inPlaceholder = "Libellé")
 			MenuCell(
 				inText     = vData.categories.firstOrNull { it.id == inRow.categoryId }?.name ?: vProposed?.let { "${it.name} (proposée)" } ?: "Catégorie…",
-				inOptions  = vData.categories.filterNot { it.archived }.sortedWith(compareBy({ it.kind }, { it.sortOrder })).map { it.id to if (it.kind == CategoryKind.INCOME) "${it.name} (revenu)" else it.name },
+				inOptions  = vData.categories.filterNot { it.archived }.inDisplayOrder().sortedBy { it.kind }.map { it.id to if (it.kind == CategoryKind.INCOME) "${it.name} (revenu)" else it.name },
 				inOnSelect = { inOnChange(inRow.copy(categoryId = it)) },
 				inModifier = Modifier.weight(1.6f).padding(end = 12.dp),
 				inMuted    = inRow.categoryId == null
 			)
-			CellField(inRow.amount, { inOnChange(inRow.copy(amount = it)) }, Modifier.weight(1f).padding(end = 12.dp).then(vEnter), inPlaceholder = "0,00", inEnd = true, inError = inError != null)
+			CellField(inRow.amount, { inOnChange(inRow.copy(amount = it)) }, Modifier.weight(1f).padding(end = 12.dp).then(vEnter).then(vTabOut), inPlaceholder = "0,00", inEnd = true, inError = inError != null)
 			Box(Modifier.width(40.dp)) {
-				if (inOnRemove != null) IconButton(onClick = inOnRemove) { Icon(LineIcons.Close, contentDescription = "Retirer la ligne", modifier = Modifier.size(16.dp)) }
+				if (inOnRemove != null) IconButton(onClick = inOnRemove, modifier = Modifier.focusProperties { canFocus = false }) { Icon(LineIcons.Close, contentDescription = "Retirer la ligne", modifier = Modifier.size(16.dp)) }
 			}
 		}
 		inError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 4.dp)) }
