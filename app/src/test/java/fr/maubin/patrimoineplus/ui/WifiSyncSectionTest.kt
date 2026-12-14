@@ -73,7 +73,7 @@ class WifiSyncSectionTest
 		fCompose.setContent { PatrimoineTheme(inDarkTheme = false) { Column { BorderedCard { WifiSyncSection(WifiSyncViewModel(vSyncer)) } } } }
 		fCompose.waitForIdle()
 		fCompose.onNodeWithText("PC du salon").assertExists()
-		fCompose.onNodeWithText("Scanner le QR code du PC").assertExists()
+		fCompose.onNodeWithText("Scanner le QR code").assertExists()
 		fCompose.onNodeWithText("Wi-Fi « Maison »").assertExists()
 		fCompose.onNodeWithText("Tout synchroniser").assertExists()
 		fCompose.onNodeWithContentDescription("Synchroniser avec PC du salon").assertExists()

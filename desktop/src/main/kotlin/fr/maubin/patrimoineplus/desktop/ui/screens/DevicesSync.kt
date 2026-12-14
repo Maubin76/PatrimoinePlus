@@ -196,7 +196,7 @@ private fun PairingDialog(
 		title            = { Text("Appairer le téléphone") },
 		text             = {
 			Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-				Text("Sur le téléphone, sur le Wi-Fi de la maison : Réglages › Synchronisation Wi-Fi › « Scanner le QR code du PC ».", style = MaterialTheme.typography.bodyMedium)
+				Text("Sur le téléphone, sur le Wi-Fi de la maison : Réglages › Synchronisation Wi-Fi › « Scanner le QR code ».", style = MaterialTheme.typography.bodyMedium)
 				QrCode(inOffer.encode(), 240.dp, "QR code d’appairage")
 				Text("Valable encore ${vLeft / 60} min ${"%02d".format(vLeft % 60)} s · adresse ${inOffer.addresses.firstOrNull() ?: "inconnue"}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 			}

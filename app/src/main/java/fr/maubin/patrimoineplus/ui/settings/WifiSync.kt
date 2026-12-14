@@ -41,6 +41,7 @@ import javax.inject.Inject
 import androidx.compose.material3.Switch
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 
 private val kSyncTime = DateTimeFormatter.ofPattern("dd/MM 'à' HH:mm")				// heure d'une synchronisation
 
@@ -172,12 +173,16 @@ fun WifiSyncSection(inViewModel: WifiSyncViewModel = hiltViewModel())
 		if (!vPeers.enabled) return@Column
 		vMessage?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = vMuted) }
 		Text("Seulement sur le Wi-Fi de la maison ; ailleurs, rien n’est tenté. L’autorisation de localisation sert à reconnaître ce Wi-Fi (son nom), jamais votre position.", style = MaterialTheme.typography.bodyMedium, color = vMuted)
-		Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-			TextButton(onClick = {
-				if (hasWifiNamePermission(vContext)) vScan = true
-				else vAsk.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-			}) { Text("Scanner le QR code du PC") }
-			if (vPeers.pcs.size > 1) TextButton(onClick = { inViewModel.syncNow() }, enabled = vStatus != WifiStatus.Working) { Text("Tout synchroniser") }
+		val vBoth = vPeers.pcs.size > 1															// deux boutons côte à côte : même largeur
+		Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+			TextButton(
+				onClick  = {
+					if (hasWifiNamePermission(vContext)) vScan = true
+					else vAsk.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+				},
+				modifier = if (vBoth) Modifier.weight(1f) else Modifier
+			) { Text("Scanner le QR code", textAlign = TextAlign.Center) }
+			if (vBoth) TextButton(onClick = { inViewModel.syncNow() }, enabled = vStatus != WifiStatus.Working, modifier = Modifier.weight(1f)) { Text("Tout synchroniser", textAlign = TextAlign.Center) }
 		}
 		if (vPeers.pcs.isNotEmpty())
 		{
