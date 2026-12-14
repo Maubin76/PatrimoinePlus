@@ -101,7 +101,7 @@ fun AccountsScreen(
 		inOnSortByName   = inViewModel::sortByName,
 		inExtra          = {
 			Spacer(Modifier.height(32.dp))
-			RecurrencesSection(vPlan.recurrences, vPlan.accounts, vPlan.categories, inPlanning.today(), { vRec = inPlanning.newForm() }, { vRec = editRecurrenceForm(it, vPlan.categories) }, vPlan.domains)
+			RecurrencesSection(vPlan.recurrences, vPlan.accounts, vPlan.categories, inPlanning.today(), { vRec = inPlanning.newForm() }) { vRec = editRecurrenceForm(it, vPlan.categories) }
 		}
 	)
 
@@ -110,7 +110,6 @@ fun AccountsScreen(
 			inStart      = inForm,
 			inAccounts   = vPlan.accounts,
 			inCategories = vPlan.categories,
-			inDomains    = vPlan.domains,
 			inOnSave     = { inSaved, inOnDone -> inPlanning.save(inSaved) { inErrors, inRefusal -> if (inErrors.isEmpty && inRefusal == null) vRec = null else inOnDone(inErrors, inRefusal) } },
 			inOnDelete   = { inForm.id?.let(inPlanning::delete); vRec = null },
 			inOnDismiss  = { vRec = null }

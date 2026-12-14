@@ -36,7 +36,8 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import fr.maubin.patrimoineplus.domain.calc.nextOrder
-import fr.maubin.patrimoineplus.data.backup.decodePlans
+import fr.maubin.patrimoineplus.data.backup.decodePlans
+import fr.maubin.patrimoineplus.ui.budget.isLoanCategory
 
 /*
 	Dépôt des opérations récurrentes et des crédits : mêmes règles que sur le
@@ -55,12 +56,6 @@ class PlanningRepository @Inject constructor(
 
 	// Opérations récurrentes.
 	fun observeRecurrences(): Flow<List<Recurrence>> = fDao.observeRecurrences().map { inList -> inList.map { it.toDomain() } }
-
-	// Domaines du budget choisis pour les catégories (budget du PC gardé tel quel), suivis.
-	fun observeDomains(): Flow<Map<String, ExpenseTheme>> =
-		inDb.backupDao().observePlans().map { inText ->
-			inText?.let(::decodePlans)?.budgetDomains.orEmpty().mapNotNull { inRow -> ExpenseTheme.entries.firstOrNull { it.name == inRow.theme }?.let { inRow.categoryId to it } }.toMap()
-		}
 
 	// Crédits.
 	fun observeLoans(): Flow<List<Loan>> = fDao.observeLoans().map { inList -> inList.map { it.toDomain() } }
@@ -139,7 +134,7 @@ class PlanningRepository @Inject constructor(
 		run {
 			val vCats     = categories()														// catégories
 			val vCategory = inLoan.categoryId.takeIf { inId -> vCats.any { it.id == inId } }
-				?: vCats.firstOrNull { it.kind == CategoryKind.EXPENSE && !it.archived && themeOfCategory(it.name) == ExpenseTheme.CREDIT }?.id
+				?: vCats.firstOrNull { it.kind == CategoryKind.EXPENSE && !it.archived && isLoanCategory(it.name) }?.id
 				?: Category(UUID.randomUUID().toString(), "Crédit", "bank", CategoryKind.EXPENSE, nextOrder(vCats.filter { it.kind == CategoryKind.EXPENSE }.map { it.sortOrder }))
 					.also { inDb.categoryDao().insertAll(listOf(it.toEntity(vNow, vNow))) }.id	// catégorie des intérêts
 			val vAccount  = Account(UUID.randomUUID().toString(), inName.trim(), AccountType.LOAN, inInstitution?.trim()?.ifEmpty { null }, inShare, nextOrder(inDb.accountDao().observeAll().first().map { it.sortOrder }))	// compte Crédit

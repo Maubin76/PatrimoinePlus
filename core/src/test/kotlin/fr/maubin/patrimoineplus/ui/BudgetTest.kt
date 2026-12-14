@@ -42,8 +42,8 @@ class BudgetTest
 	private val kBudget = Budget(listOf(
 		BudgetLine("1", BudgetSection.INCOME, "Salaire", eur(3_000.0), categoryId = kSalary.id),
 		BudgetLine("2", BudgetSection.INCOME, "Prime", eur(200.0)),
-		BudgetLine("3", BudgetSection.EXPENSE, "Courses", eur(450.0), theme = ExpenseTheme.DAILY),
-		BudgetLine("4", BudgetSection.EXPENSE, "Loyer", eur(1_000.0), theme = ExpenseTheme.HOUSING),
+		BudgetLine("3", BudgetSection.EXPENSE, "Courses", eur(450.0), theme = ExpenseTheme.LIVING),
+		BudgetLine("4", BudgetSection.EXPENSE, "Loyer", eur(1_000.0), theme = ExpenseTheme.FIXED),
 		BudgetLine("5", BudgetSection.INVESTMENT, "Livret A", eur(500.0), accountId = kLivret.id)
 	))																					// budget
 
@@ -76,14 +76,14 @@ class BudgetTest
 		val vView = compareBudget(kBudget, vData, YearMonth.of(2026, 10))				// budget comparé
 		assertEquals(eur(3_100.0), vView.lines.single { it.line.id == "1" }.actual)
 		assertNull(vView.lines.single { it.line.id == "3" }.actual)
-		assertEquals(listOf(ExpenseTheme.DAILY, ExpenseTheme.HOUSING), vView.themes.map { it.theme })
-		assertEquals(eur(280.0), vView.themes[0].actual)
-		assertEquals(eur(-170.0), vView.themes[0].gap)
-		assertEquals(0L, vView.themes[1].actual)											// aucune dépense de logement ce mois-ci
+		assertEquals(listOf(ExpenseTheme.FIXED, ExpenseTheme.LIVING), vView.themes.map { it.theme })	// groupes dans leur ordre
+		assertEquals(eur(280.0), vView.themes[1].actual)
+		assertEquals(eur(-170.0), vView.themes[1].gap)
+		assertEquals(0L, vView.themes[0].actual)											// aucune charge fixe ce mois-ci
 		assertEquals(eur(400.0), vView.lines.single { it.line.id == "5" }.actual)
 		assertEquals(eur(3_100.0 - 280.0 - 400.0), vView.actualRemaining)
 		val vReal = cashFlow(vView, inActual = true)										// diagramme du réel
-		assertEquals(setOf("Vie quotidienne", "Livret A", "Reste"), vReal.outputs.map { it.name }.toSet())	// logement nul : absent du réel
+		assertEquals(setOf("Vie courante", "Livret A", "Reste"), vReal.outputs.map { it.name }.toSet())	// charges fixes nulles : absentes du réel
 		assertEquals(vReal.sources.sumOf { it.amount }, vReal.outputs.sumOf { it.amount })
 	}
 
@@ -136,40 +136,44 @@ class BudgetTest
 		), emptyList(), emptyList())														// opérations du mois
 		val vBudget  = Budget(listOf(
 			BudgetLine("1", BudgetSection.INCOME, "Salaire", eur(3_000.0)),
-			BudgetLine("2", BudgetSection.EXPENSE, "Loyer", eur(850.0), theme = ExpenseTheme.HOUSING),
+			BudgetLine("2", BudgetSection.EXPENSE, "Loyer", eur(850.0), theme = ExpenseTheme.FIXED),
 			BudgetLine("3", BudgetSection.EXPENSE, "Électricité", eur(50.0), categoryId = vHousing.id),	// ancien budget : thème tiré de la catégorie
-			BudgetLine("4", BudgetSection.EXPENSE, "Courses", eur(150.0), theme = ExpenseTheme.DAILY),
+			BudgetLine("4", BudgetSection.EXPENSE, "Courses", eur(150.0), theme = ExpenseTheme.LIVING),
 			BudgetLine("5", BudgetSection.EXPENSE, "Restaurants", eur(300.0), theme = ExpenseTheme.PLEASURE),
-			BudgetLine("6", BudgetSection.EXPENSE, "Crédit", eur(650.0), theme = ExpenseTheme.CREDIT),
+			BudgetLine("6", BudgetSection.EXPENSE, "Crédit", eur(650.0), theme = ExpenseTheme.FIXED),
 			BudgetLine("7", BudgetSection.INVESTMENT, "Actions", eur(500.0)),
 			BudgetLine("8", BudgetSection.INVESTMENT, "Crypto", eur(50.0))
 		))																					// budget à thèmes
 		val vView    = compareBudget(vBudget, vData, YearMonth.of(2026, 10))				// budget comparé
 		val vDiagram = cashFlow(vView, inActual = false)									// diagramme prévu
-		assertEquals(listOf("Investissements", "Logement", "Crédit", "Plaisirs", "Vie quotidienne", "Reste"), vDiagram.groups.map { it.name })
+		assertEquals(listOf("Investissements", "Charges fixes", "Plaisirs", "Vie courante", "Reste"), vDiagram.groups.map { it.name })
 		assertEquals(listOf("Actions", "Crypto"), vDiagram.groups[0].items.map { it.name })
-		assertEquals(listOf("Loyer", "Électricité"), vDiagram.groups[1].items.map { it.name })
-		assertTrue(vDiagram.groups[2].items.isEmpty())										// une ligne du nom du thème
-		assertEquals(listOf("Restaurants"), vDiagram.groups[3].items.map { it.name })			// ligne seule, d'un autre nom que son thème
-		assertEquals(listOf("Courses"), vDiagram.groups[4].items.map { it.name })
+		assertEquals(listOf("Loyer", "Crédit", "Électricité"), vDiagram.groups[1].items.map { it.name })	// charges fixes : logement, crédit, électricité (catégorie Logement)
+		assertEquals(listOf("Restaurants"), vDiagram.groups[2].items.map { it.name })			// ligne seule, d'un autre nom que son groupe
+		assertEquals(listOf("Courses"), vDiagram.groups[3].items.map { it.name })
 		assertEquals(vDiagram.total, vDiagram.groups.sumOf { it.amount })
-		assertEquals(listOf(ExpenseTheme.DAILY, ExpenseTheme.PLEASURE, ExpenseTheme.HOUSING, ExpenseTheme.CREDIT), vView.themes.map { it.theme })	// ordre des thèmes
-		assertEquals(listOf(eur(120.0), eur(80.0), eur(900.0), eur(650.0)), vView.themes.map { it.actual })	// courses, loisirs, logement, prêt
+		assertEquals(listOf(ExpenseTheme.FIXED, ExpenseTheme.LIVING, ExpenseTheme.PLEASURE), vView.themes.map { it.theme })	// ordre des groupes
+		assertEquals(listOf(eur(900.0 + 650.0), eur(120.0), eur(80.0)), vView.themes.map { it.actual })	// logement et prêt, courses, loisirs
 		val vReal    = cashFlow(vView, inActual = true)										// diagramme du réel
-		assertEquals(listOf("Logement", "Crédit", "Vie quotidienne", "Plaisirs"), vReal.groups.map { it.name })	// salaire non suivi : déficit, pas de reste
+		assertEquals(listOf("Charges fixes", "Vie courante", "Plaisirs"), vReal.groups.map { it.name })	// salaire non suivi : déficit, pas de reste
 		assertTrue(vReal.groups.all { it.items.isEmpty() })									// réel par thème, sans détail
-		assertEquals(ExpenseTheme.TRANSPORT, themeOfCategory("Transports"))
-		assertEquals(ExpenseTheme.SUBSCRIPTIONS, themeOfCategory("abonnement"))
-		assertEquals(ExpenseTheme.CREDIT, themeOfCategory("Crédit auto"))
-		assertEquals(ExpenseTheme.DAILY, themeOfCategory("Santé"))
+		assertEquals(ExpenseTheme.LIVING, themeOfCategory("Transports"))
+		assertEquals(ExpenseTheme.FIXED, themeOfCategory("abonnement"))
+		assertEquals(ExpenseTheme.FIXED, themeOfCategory("Crédit auto"))
+		assertEquals(ExpenseTheme.LIVING, themeOfCategory("Santé"))
 		assertEquals(ExpenseTheme.PLEASURE, themeOfCategory("Loisirs"))
 		assertEquals(ExpenseTheme.PLEASURE, themeOfCategory("plaisir"))
 		assertEquals(ExpenseTheme.PLEASURE, themeOfCategory("Sorties & restaurants"))
-		assertEquals(ExpenseTheme.DAILY, themeOfCategory("Déplaisir"))						// « plaisir » au milieu d'un mot
-		assertEquals(ExpenseTheme.CREDIT, themeOfCategory("Prêt immobilier"))
-		assertEquals(ExpenseTheme.CREDIT, themeOfCategory("Emprunts"))
-		assertEquals(ExpenseTheme.DAILY, themeOfCategory("Prêt-à-porter"))					// vêtements, pas un crédit
-		assertEquals(ExpenseTheme.DAILY, themeOfCategory("Accréditation"))				// « crédit » au milieu d'un mot
+		assertEquals(ExpenseTheme.MISC, themeOfCategory("Déplaisir"))						// « plaisir » au milieu d'un mot : nom inconnu
+		assertEquals(ExpenseTheme.FIXED, themeOfCategory("Prêt immobilier"))
+		assertEquals(ExpenseTheme.FIXED, themeOfCategory("Emprunts"))
+		assertEquals(ExpenseTheme.PLEASURE, themeOfCategory("Prêt-à-porter"))				// vêtements, pas un crédit
+		assertEquals(ExpenseTheme.MISC, themeOfCategory("Accréditation"))				// « crédit » au milieu d'un mot : nom inconnu
+		assertEquals(ExpenseTheme.PROJECTS, themeOfCategory("Vacances"))
+		assertEquals(ExpenseTheme.PROJECTS, themeOfCategory("Cadeaux de Noël"))
+		assertEquals(ExpenseTheme.FIXED, themeOfCategory("Assurance habitation"))
+		assertEquals(ExpenseTheme.PLEASURE, themeOfCategory("Restaurants"))
+		assertEquals(ExpenseTheme.MISC, themeOfCategory("Animaux"))						// rien d'évocateur : Imprévus / Divers
 	}
 	/*
 		Investissements par membre de la famille : membre choisi, sinon

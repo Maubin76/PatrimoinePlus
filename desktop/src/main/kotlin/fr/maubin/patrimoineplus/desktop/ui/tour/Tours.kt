@@ -59,8 +59,8 @@ object Tours
 				TourStep("budget.figures", "Votre mois type", "Entrées, dépenses, investissements et ce qui reste, tels que vous les prévoyez."),
 				TourStep("budget.accounts", "Comptes suivis", "Le réel du budget vient de ces comptes, le compte joint par défaut ; les objectifs du mois en sont tirés tout seuls, suivis dans la page Objectifs."),
 				TourStep("budget.cashflow", "Cashflow", "Le schéma montre où va l'argent : des entrées vers les investissements, chaque thème de dépense et le reste."),
-				TourStep("budget.lines", "Vos lignes", "Ajoutez une ligne avec « + » ; les dépenses sont rangées par thème, avec leur total."),
-				TourStep("budget.domains", "Domaines des catégories", "Rangez chaque catégorie de dépense dans un domaine du budget ; par défaut, celui que suggère son nom.")
+				TourStep("budget.lines", "Entrées et investissements", "Ajoutez une ligne avec « + » ; les investissements forment le sixième groupe du budget."),
+				TourStep("budget.groups", "Dépenses par groupe", "Une ligne par catégorie : le montant prévu chaque mois, le même que celui suivi dans les objectifs. Le menu d'une catégorie change son groupe.")
 			)
 			Screen.PROJECTION.name -> listOf(
 				TourStep("projection.inputs", "Vos hypothèses", "Durée, rendement par type de placement, inflation, épargne mensuelle : modifiez-les, la projection suit."),

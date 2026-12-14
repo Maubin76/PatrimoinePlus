@@ -27,16 +27,16 @@ import java.time.LocalDate
 
 /*
 	Sections des opérations récurrentes : rangement automatique (virement,
-	assurance, logement, abonnement, autres), domaine du budget pris en
-	compte, section choisie qui l'emporte ; sections dans l'ordre, vides
+	assurance ou mutuelle, logement, abonnement, autres, d'après les noms),
+	section choisie qui l'emporte ; sections dans l'ordre, vides
 	écartées, opérations par libellé ; section gardée par la saisie et dans
 	le classeur (format 11).
 */
 class RecurrenceSectionsTest
 {
 	private val kStart    = LocalDate.parse("2026-11-01")											// première échéance
-	private val kHousing  = Category("logement", "Logement", "home", CategoryKind.EXPENSE)		// domaine Logement
-	private val kSubs     = Category("abos", "Abonnements", "repeat", CategoryKind.EXPENSE)		// domaine Abonnements
+	private val kHousing  = Category("logement", "Logement", "home", CategoryKind.EXPENSE)		// catégorie Logement
+	private val kSubs     = Category("abos", "Abonnements", "repeat", CategoryKind.EXPENSE)		// catégorie Abonnements
 	private val kInsure   = Category("assur", "Assurances", "shield", CategoryKind.EXPENSE)		// assurances
 	private val kTransport = Category("transport", "Transport", "car", CategoryKind.EXPENSE)	// autre dépense
 	private val kSalary   = Category("salaire", "Salaire", "work", CategoryKind.INCOME)			// revenu
@@ -57,8 +57,8 @@ class RecurrenceSectionsTest
 
 	/*
 		Rangement automatique : virement, assurance (catégorie ou libellé),
-		logement (domaine ou libellé « Loyer »), abonnement, autres ; domaine
-		choisi dans le budget ; section choisie qui l'emporte.
+		mutuelle, logement (catégorie ou libellé « Loyer »), abonnement,
+		autres ; section choisie qui l'emporte.
 	*/
 	@Test
 	fun automaticSections()
@@ -71,7 +71,7 @@ class RecurrenceSectionsTest
 		assertEquals(RecurrenceSection.SUBSCRIPTIONS, sectionOf(rec("Musique", kSubs), kCats))
 		assertEquals(RecurrenceSection.OTHER, sectionOf(rec("Salaire", kSalary), kCats))
 		assertEquals(RecurrenceSection.OTHER, sectionOf(rec("Essence", kTransport), kCats))
-		assertEquals(RecurrenceSection.SUBSCRIPTIONS, sectionOf(rec("Péage", kTransport), kCats, mapOf(kTransport.id to ExpenseTheme.SUBSCRIPTIONS)))
+		assertEquals(RecurrenceSection.INSURANCE, sectionOf(rec("Mutuelle", kTransport), kCats))
 		assertEquals(RecurrenceSection.OTHER, sectionOf(rec("Musique", kSubs, RecurrenceSection.OTHER), kCats))
 	}
 

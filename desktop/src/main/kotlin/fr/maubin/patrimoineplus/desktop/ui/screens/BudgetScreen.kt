@@ -96,7 +96,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.height
 import fr.maubin.patrimoineplus.domain.calc.sortedByName
 import fr.maubin.patrimoineplus.domain.calc.kNameOrder
-import androidx.compose.runtime.key
+import androidx.compose.runtime.key
+import fr.maubin.patrimoineplus.ui.budget.missingSuggestions
+import fr.maubin.patrimoineplus.ui.budget.kCapitalCategory
+import fr.maubin.patrimoineplus.ui.budget.kRepaidCapital
 
 private const val kNameWeight   = 2.4f											// largeur relative de la colonne du nom
 private const val kExportHeading = "Budget prévisionnel : cashflow mensuel"		// titre de l'image exportée
@@ -165,8 +168,7 @@ fun BudgetScreen(
 				inMinWidth = 760.dp
 			)																				// entrées et investissements côte à côte
 		}
-		SectionTile(BudgetSection.EXPENSE, vView, vBudget, vUpdate)
-		Box(Modifier.tourAnchor("budget.domains")) { DomainsTile(vBudget, inFamily, inController) }
+		Box(Modifier.tourAnchor("budget.groups")) { ExpenseTile(vBudget, inFamily, inController) }
 	}
 	if (vExport)
 	{
@@ -244,24 +246,10 @@ private fun SectionTile(
 		inAction     = {
 			Text("Total ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 			AmountText(inCents = inBudget.total(inSection), inStyle = MaterialTheme.typography.titleMedium)
-			if (inSection != BudgetSection.EXPENSE && vProfiles == null) AddButton("Ajouter une ligne aux ${inSection.label.lowercase()}") { vAdd(null, null) }
+			if (vProfiles == null) AddButton("Ajouter une ligne aux ${inSection.label.lowercase()}") { vAdd(null, null) }
 		}
 	) {
-		if (inSection == BudgetSection.EXPENSE)
-		{
-			Row(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.Top) {
-				ExpenseTheme.entries.chunked(3).forEach { inColumn ->
-					Column(Modifier.weight(1f)) {
-						inColumn.forEach { inTheme ->
-							val vTheme = inView.themes.firstOrNull { it.theme == inTheme }		// lignes du thème
-							GroupRow(inTheme.label, vTheme?.planned ?: 0L) { vAdd(inTheme, null) }
-							byName(vTheme?.lines.orEmpty()).forEach { inLineView -> key(inLineView.line.id) { LineRow(inLineView, vChange(inLineView)) } }
-						}
-					}
-				}
-			}
-		}
-		else if (vProfiles != null)
+		if (vProfiles != null)
 		{
 			val vLines = inView.section(inSection)											// investissements
 			val vOf    = { inLine: BudgetLineView -> investmentMember(inLine.line, inFamily!!.accounts, inFamily.profiles) }	// membre d'une ligne (premier profil : dans l'ordre des profils, pas par nom)
@@ -456,31 +444,56 @@ private fun ScopeTile(
 }
 
 /*
-	Domaines des catégories de dépense : chaque catégorie compte dans un
-	domaine du budget (réel des domaines, objectifs du mois) ; par défaut,
-	celui tiré de son nom. Une ligne par catégorie (non archivée), sur deux
-	colonnes, avec un menu pour changer son domaine ; un domaine choisi est
-	marqué « choisi ».
+	Dépenses du budget : une ligne par catégorie de dépense (le montant prévu
+	chaque mois), rangées par groupe (Charges fixes, Vie courante, Plaisirs,
+	Projets et occasions, Imprévus / Divers ; les investissements forment le
+	sixième groupe, dans leur tuile), par nom dans chaque groupe. Le menu
+	d'une catégorie change son groupe ; le capital des crédits a sa ligne
+	dans les charges fixes ; les anciennes dépenses libres restent « à
+	rattacher » à une catégorie. « Ajouter les catégories conseillées » crée
+	celles qui manquent.
 	inBudget     : budget
-	inFamily     : données de toute la famille
+	inFamily     : données de toute la famille (catégories, crédits)
 	inController : contrôleur
 */
 @Composable
-private fun DomainsTile(
+private fun ExpenseTile(
 	inBudget     : Budget,
 	inFamily     : DataSet,
 	inController : DesktopController
 )
 {
-	val vCategories = inFamily.categories.filter { it.kind == CategoryKind.EXPENSE && !it.archived }.sortedBy { it.sortOrder }	// catégories de dépense
-	Tile(inTitle = "Domaines des catégories") {
-		Text("Chaque catégorie de dépense compte dans un domaine du budget ; par défaut, celui que suggère son nom.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-		Spacer(Modifier.height(8.dp))
-		if (vCategories.isEmpty()) Hint("Aucune catégorie de dépense.")
+	val vExpenses = inFamily.categories.filter { it.kind == CategoryKind.EXPENSE && (!it.archived || inBudget.plannedFor(it.id) > 0L) }	// catégories proposées
+	val vNames    = inFamily.categories.associate { it.id to it.name }						// noms des catégories
+	val vMissing  = missingSuggestions(inFamily.categories.filter { it.kind == CategoryKind.EXPENSE }.map { it.name })	// catégories conseillées absentes
+	val vLegacy   = inBudget.lines.filter { it.section == BudgetSection.EXPENSE && (it.categoryId == null || (it.categoryId != kCapitalCategory && it.categoryId !in vNames)) }	// dépenses libres à rattacher
+	val vCapital  = inFamily.loans.isNotEmpty() || inBudget.plannedFor(kCapitalCategory) > 0L	// ligne du capital des crédits
+	Tile(
+		inTitle      = BudgetSection.EXPENSE.label,
+		inTitleStyle = MaterialTheme.typography.headlineSmall,
+		inAccent     = sectionAccent(BudgetSection.EXPENSE),
+		inAction     = {
+			if (vMissing.isNotEmpty()) TextButton(onClick = inController::addSuggestedCategories) { Text("Ajouter les catégories conseillées") }
+			Text("Total ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+			AmountText(inCents = inBudget.total(BudgetSection.EXPENSE), inStyle = MaterialTheme.typography.titleMedium)
+		}
+	) {
+		Text("Une ligne par catégorie de dépense : le montant prévu chaque mois, le même que celui suivi dans les objectifs. Le menu d’une catégorie change son groupe.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 		Row(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.Top) {
-			vCategories.chunked((vCategories.size + 1) / 2).forEach { inColumn ->
+			listOf(listOf(ExpenseTheme.FIXED, ExpenseTheme.LIVING, ExpenseTheme.PLEASURE), listOf(ExpenseTheme.PROJECTS, ExpenseTheme.MISC)).forEach { inColumn ->
 				Column(Modifier.weight(1f)) {
-					inColumn.forEach { inCategory -> DomainRow(inCategory.id, inCategory.name, inBudget, inController) }
+					inColumn.forEach { inTheme ->
+						val vCategories = vExpenses.filter { inBudget.themeOf(it.id, it.name) == inTheme }.sortedByName { it.name }	// catégories du groupe
+						val vOld        = vLegacy.filter { (it.theme ?: ExpenseTheme.MISC) == inTheme }	// lignes libres du groupe
+						val vTotal      = vCategories.sumOf { inBudget.plannedFor(it.id) } + vOld.sumOf { it.amount } + if (inTheme == ExpenseTheme.FIXED) inBudget.plannedFor(kCapitalCategory) else 0L	// total prévu
+						GroupHeader(inTheme.label, vTotal)
+						if (vCategories.isEmpty() && vOld.isEmpty() && !(inTheme == ExpenseTheme.FIXED && vCapital)) Hint("Aucune catégorie dans ce groupe.")
+						vCategories.forEach { inCategory ->
+							key(inCategory.id) { CategoryRow(inCategory.id, inCategory.name, inBudget, inController) }
+						}
+						if (inTheme == ExpenseTheme.FIXED && vCapital) key(kCapitalCategory) { CategoryRow(kCapitalCategory, kRepaidCapital, inBudget, inController) }
+						vOld.forEach { inLine -> key(inLine.id) { LegacyRow(inLine, vExpenses.sortedByName { it.name }, inBudget, inController) } }
+					}
 				}
 			}
 		}
@@ -488,43 +501,121 @@ private fun DomainsTile(
 }
 
 /*
-	Ligne d'une catégorie : son nom et son domaine dans une pastille qui ouvre
-	le menu des domaines.
-	inId         : catégorie
-	inName       : nom de la catégorie
-	inBudget     : budget (domaines choisis)
+	En-tête d'un groupe de dépenses : nom et total prévu, trait dessous.
+	inLabel   : nom du groupe
+	inPlanned : total prévu du groupe
+*/
+@Composable
+private fun GroupHeader(
+	inLabel   : String,
+	inPlanned : Long
+)
+{
+	Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+		val vStyle = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp)	// sous-titre : entre le texte des lignes et le titre de rubrique
+		Text(inLabel, style = vStyle, modifier = Modifier.weight(kNameWeight).padding(end = 12.dp))
+		Box(Modifier.weight(kAmountWeight).padding(end = 12.dp), contentAlignment = Alignment.CenterEnd) { AmountText(inCents = inPlanned, inStyle = vStyle) }
+		Spacer(Modifier.width(40.dp))
+	}
+	HorizontalDivider(thickness = 1.5.dp, color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))	// trait sous le groupe, plus marqué qu'un filet
+}
+
+/*
+	Ligne d'une catégorie de dépense : son nom, son montant prévu (vide = 0)
+	et un menu pour changer son groupe (« choisi » quand il diffère de celui
+	que suggère son nom) ; le capital des crédits n'a pas de menu.
+	inId         : catégorie, ou kCapitalCategory
+	inName       : nom affiché
+	inBudget     : budget
 	inController : contrôleur
 */
 @Composable
-private fun DomainRow(
+private fun CategoryRow(
 	inId         : String,
 	inName       : String,
 	inBudget     : Budget,
 	inController : DesktopController
 )
 {
-	var vMenu   by remember { mutableStateOf(false) }										// menu ouvert
-	val vTheme  = inBudget.themeOf(inId, inName)											// domaine de la catégorie
-	val vChosen = inId in inBudget.domains													// domaine choisi (et non tiré du nom)
-	Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-		Text(inName, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(end = 12.dp))
-		if (vChosen) Text("choisi", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
-		Box {
-			GhostPill(vTheme.label, { vMenu = true }, Modifier.semantics { contentDescription = "Domaine de $inName : ${vTheme.label}" }, LineIcons.ChevronDown)
-			DropdownMenu(expanded = vMenu, onDismissRequest = { vMenu = false }) {
-				ExpenseTheme.entries.forEach { inTheme ->
-					DropdownMenuItem(
-						text        = { Text(inTheme.label) },
-						onClick     = { vMenu = false; inController.setBudgetDomain(inId, inTheme) },
-						leadingIcon = { if (inTheme == vTheme) Icon(LineIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp)) else Spacer(Modifier.size(16.dp)) }
-					)
-				}
-				if (vChosen)
-				{
-					HorizontalDivider()
-					DropdownMenuItem(text = { Text("D’après son nom (${themeOfCategory(inName).label})") }, onClick = { vMenu = false; inController.setBudgetDomain(inId, null) })
+	val vPlanned = inBudget.plannedFor(inId)												// montant prévu
+	var vAmount  by remember(inId) { mutableStateOf(if (vPlanned == 0L) "" else editableEuros(vPlanned)) }	// montant tapé
+	var vMenu    by remember { mutableStateOf(false) }										// menu des groupes ouvert
+	val vChosen  = inId in inBudget.domains												// groupe choisi (et non tiré du nom)
+	Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+		Row(Modifier.weight(kNameWeight).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+			Text(inName, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f, fill = false))
+			if (vChosen) Text("  choisi", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+		}
+		Row(Modifier.weight(kAmountWeight).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+			CellField(
+				inValue       = vAmount,
+				inOnChange    = { inText -> vAmount = inText; (if (inText.isBlank()) 0L else parseEuros(inText)?.takeIf { it >= 0 })?.let { inController.setPlanned(inId, inName, it) } },
+				inModifier    = Modifier.weight(1f).semantics { contentDescription = "Prévu pour $inName" },
+				inPlaceholder = "0,00",
+				inEnd         = true,
+				inError       = vAmount.isNotBlank() && parseEuros(vAmount)?.let { it >= 0 } != true,
+				inUnderline   = false
+			)
+			Text("$kCurrencySeparator€", style = MaterialTheme.typography.bodyLarge)
+		}
+		Box(Modifier.width(40.dp)) {
+			if (inId != kCapitalCategory)
+			{
+				IconButton(onClick = { vMenu = true }, modifier = Modifier.semantics { contentDescription = "Groupe de $inName" }) { Icon(LineIcons.ChevronDown, contentDescription = null, modifier = Modifier.size(16.dp)) }
+				DropdownMenu(expanded = vMenu, onDismissRequest = { vMenu = false }) {
+					val vTheme = inBudget.themeOf(inId, inName)										// groupe actuel
+					ExpenseTheme.entries.forEach { inTheme ->
+						DropdownMenuItem(
+							text        = { Text(inTheme.label) },
+							onClick     = { vMenu = false; inController.setBudgetDomain(inId, inTheme) },
+							leadingIcon = { if (inTheme == vTheme) Icon(LineIcons.Check, contentDescription = null, modifier = Modifier.size(16.dp)) else Spacer(Modifier.size(16.dp)) }
+						)
+					}
+					if (vChosen)
+					{
+						HorizontalDivider()
+						DropdownMenuItem(text = { Text("D’après son nom (${themeOfCategory(inName).label})") }, onClick = { vMenu = false; inController.setBudgetDomain(inId, null) })
+					}
 				}
 			}
+		}
+	}
+}
+
+/*
+	Ancienne dépense libre, pas encore rattachée : son nom, son montant, « à
+	rattacher », un menu des catégories pour la rattacher et « × » pour la
+	retirer.
+	inLine       : ligne libre
+	inCategories : catégories de dépense proposées, par nom
+	inBudget     : budget
+	inController : contrôleur
+*/
+@Composable
+private fun LegacyRow(
+	inLine       : BudgetLine,
+	inCategories : List<fr.maubin.patrimoineplus.domain.model.Category>,
+	inBudget     : Budget,
+	inController : DesktopController
+)
+{
+	var vMenu by remember { mutableStateOf(false) }										// menu des catégories ouvert
+	Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+		Column(Modifier.weight(kNameWeight).padding(end = 12.dp)) {
+			Text(inLine.name.ifBlank { "Ligne sans nom" }, style = MaterialTheme.typography.bodyLarge)
+			Text("à rattacher à une catégorie", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
+		}
+		Box(Modifier.weight(kAmountWeight).padding(end = 12.dp), contentAlignment = Alignment.CenterEnd) { AmountText(inCents = inLine.amount, inStyle = MaterialTheme.typography.bodyLarge) }
+		Box {
+			TextButton(onClick = { vMenu = true }, modifier = Modifier.semantics { contentDescription = "Rattacher ${inLine.name}" }) { Text("Rattacher") }
+			DropdownMenu(expanded = vMenu, onDismissRequest = { vMenu = false }) {
+				inCategories.forEach { inCategory ->
+					DropdownMenuItem(text = { Text(inCategory.name) }, onClick = { vMenu = false; inController.attachBudgetLine(inLine.id, inCategory.id) })
+				}
+			}
+		}
+		Box(Modifier.width(40.dp)) {
+			IconButton(onClick = { inController.setBudgetLines(inBudget.lines.filter { it.id != inLine.id }) }) { Icon(LineIcons.Close, contentDescription = "Retirer la ligne", modifier = Modifier.size(16.dp)) }
 		}
 	}
 }

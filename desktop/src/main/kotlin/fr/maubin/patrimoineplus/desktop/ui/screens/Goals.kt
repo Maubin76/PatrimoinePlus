@@ -785,9 +785,11 @@ private fun MonthGoalTile(
 }
 
 /*
-	Détail des dépenses d'un domaine, replié par défaut : « Détail par
-	catégorie » le déplie ; chaque catégorie avec son montant du mois, un
-	clic ouvrant ses opérations (le capital remboursé n'en a pas).
+	Détail des dépenses d'un groupe, replié par défaut : « Détail par
+	catégorie » le déplie ; chaque catégorie avec son montant du mois sur le
+	montant prévu au budget (en rouge au-delà, « non prévu » sans montant
+	prévu), un clic ouvrant ses opérations (le capital remboursé et les
+	lignes à rattacher n'en ont pas).
 	inDetails    : dépenses par catégorie, de la plus forte à la plus faible
 	inMoney      : montant en texte (mode discret respecté)
 	inOnCategory : ouvre les opérations du mois d'une catégorie
@@ -818,7 +820,11 @@ private fun SpendDetail(
 				verticalAlignment = Alignment.CenterVertically
 			) {
 				Text(inSpend.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-				Text(inMoney(inSpend.amount), style = MaterialTheme.typography.bodyMedium, color = vMuted)
+				Text(
+					text  = inMoney(inSpend.amount) + if (inSpend.planned > 0L) " sur ${inMoney(inSpend.planned)}" else " (non prévu)",
+					style = MaterialTheme.typography.bodyMedium,
+					color = if (inSpend.amount > inSpend.planned) MaterialTheme.colorScheme.error else vMuted
+				)
 			}
 		}
 	}

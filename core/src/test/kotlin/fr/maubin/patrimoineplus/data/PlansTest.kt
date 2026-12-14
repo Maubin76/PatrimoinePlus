@@ -50,7 +50,7 @@ class PlansTest
 {
 	private val kBudget = Budget(listOf(
 		BudgetLine("b1", BudgetSection.INCOME, "Salaires", 420_000, categoryId = null),
-		BudgetLine("b2", BudgetSection.EXPENSE, "Courses", 60_000, theme = ExpenseTheme.DAILY),
+		BudgetLine("b2", BudgetSection.EXPENSE, "Courses", 60_000, theme = ExpenseTheme.LIVING),
 		BudgetLine("b3", BudgetSection.INVESTMENT, "Livret A", 20_000, accountId = "acc-livret", profileId = kDefaultProfileId)
 	))																			// budget de la famille
 
@@ -62,7 +62,7 @@ class PlansTest
 			Goal("g4", GoalKind.TASK, "Ouvrir un PER", done = true, note = "avant décembre")
 		),
 		months = listOf(
-			MonthPlan("2026-09", "2026-09-01", listOf(MonthGoal("2026-09:DAILY", MonthGoalKind.SPENDING, 60_000, ExpenseTheme.DAILY), MonthGoal("2026-09:EPARGNE", MonthGoalKind.SAVING, 20_000))),
+			MonthPlan("2026-09", "2026-09-01", listOf(MonthGoal("2026-09:DAILY", MonthGoalKind.SPENDING, 60_000, ExpenseTheme.LIVING), MonthGoal("2026-09:EPARGNE", MonthGoalKind.SAVING, 20_000))),
 			MonthPlan("2026-10", "2026-10-02", emptyList())
 		)
 	)																			// objectifs d'une vue
@@ -108,7 +108,7 @@ class PlansTest
 		val vSheets = readXlsx(ByteArrayInputStream(workbook(file()))).associateBy { it.name }	// onglets
 		val vBudget = vSheets.getValue("Budget").rows										// lignes du budget
 		assertEquals(listOf("Entrées", "Dépenses", "Investissements"), vBudget.map { it["Rubrique"] })
-		assertEquals("Vie quotidienne", vBudget[1]["Thème"])
+		assertEquals("Vie courante", vBudget[1]["Thème"])								// ancien thème Vie quotidienne relu dans son groupe
 		assertEquals("Moi", vBudget[2]["Membre"])
 		val vGoals = vSheets.getValue("Objectifs").rows										// objectifs
 		assertEquals("Moi", vGoals.first()["Vue"])

@@ -12,13 +12,16 @@ object DefaultCatalog
 	// Catégories de dépense proposées : nom et clé d'icône.
 	private val kExpenses = listOf(
 		"Logement" to "home",
+		"Assurances" to "shield",
+		"Abonnements" to "repeat",
+		"Impôts" to "bank",
 		"Alimentation" to "cart",
 		"Transport" to "car",
 		"Santé" to "health",
+		"Restaurants" to "food",
 		"Loisirs" to "ticket",
 		"Shopping" to "bag",
-		"Abonnements" to "repeat",
-		"Impôts" to "bank",
+		"Vacances" to "plane",
 		"Cadeaux" to "gift",
 		"Divers" to "dots"
 	)

@@ -44,9 +44,9 @@ class MonthGoalsTest
 	private val kToday   = d("2026-10-12")													// date du jour
 	private val kBudget  = Budget(listOf(
 		BudgetLine("1", BudgetSection.INCOME, "Salaire", eur(3_000.0)),
-		BudgetLine("2", BudgetSection.EXPENSE, "Courses", eur(400.0), theme = ExpenseTheme.DAILY),
-		BudgetLine("3", BudgetSection.EXPENSE, "Restaurants", eur(150.0), theme = ExpenseTheme.DAILY),
-		BudgetLine("4", BudgetSection.EXPENSE, "Loyer", eur(900.0), theme = ExpenseTheme.HOUSING),
+		BudgetLine("2", BudgetSection.EXPENSE, "Courses", eur(400.0), theme = ExpenseTheme.LIVING),
+		BudgetLine("3", BudgetSection.EXPENSE, "Restaurants", eur(150.0), theme = ExpenseTheme.LIVING),
+		BudgetLine("4", BudgetSection.EXPENSE, "Loyer", eur(900.0), theme = ExpenseTheme.FIXED),
 		BudgetLine("5", BudgetSection.INVESTMENT, "Livret A", eur(300.0), accountId = kLivret.id)
 	))																					// budget prévisionnel
 	private val kData    = DataSet(
@@ -74,7 +74,7 @@ class MonthGoalsTest
 		val vPlan  = planMonth(kBudget, kData, YearMonth.of(2026, 10), kToday)			// objectifs d'octobre
 		assertEquals("2026-10", vPlan.month)
 		assertEquals("2026-10-12", vPlan.confirmed)
-		assertEquals(listOf(ExpenseTheme.DAILY to eur(550.0), ExpenseTheme.HOUSING to eur(900.0)), vPlan.goals.filter { it.kind == MonthGoalKind.SPENDING }.map { it.theme to it.target })
+		assertEquals(listOf(ExpenseTheme.FIXED to eur(900.0), ExpenseTheme.LIVING to eur(550.0)), vPlan.goals.filter { it.kind == MonthGoalKind.SPENDING }.map { it.theme to it.target })
 		assertEquals(eur(300.0), vPlan.goals.single { it.kind == MonthGoalKind.SAVING }.target)
 		assertEquals(vPlan.goals.map { it.id }, planMonth(kBudget, kData, YearMonth.of(2026, 10), kToday).goals.map { it.id })
 		val vSept  = planMonth(kBudget, kData, YearMonth.of(2026, 9), d("2026-09-01"))	// objectifs de septembre
@@ -87,21 +87,21 @@ class MonthGoalsTest
 	}
 
 	/*
-		Évaluation : septembre écoulé (Vie quotidienne dépassée à 620 €, Logement
-		tenu, épargne manquée à 200 €) ; octobre en cours (Vie quotidienne en
+		Évaluation : septembre écoulé (Charges fixes tenues, Vie courante
+		dépassée à 620 €, investissements manqués à 200 €) ; octobre en cours (Vie courante en
 		cours à 300 €, l'opération à venir n'est pas comptée ; épargne atteinte).
 	*/
 	@Test
 	fun evaluation()
 	{
 		val vSept = evaluateMonth(planMonth(kBudget, kData, YearMonth.of(2026, 9), d("2026-09-01")), kData, kBudget, kToday)	// septembre
-		assertEquals(listOf(MonthGoalStatus.EXCEEDED, MonthGoalStatus.KEPT, MonthGoalStatus.MISSED), vSept.map { it.status })
-		assertEquals(listOf(eur(620.0), eur(900.0), eur(200.0)), vSept.map { it.actual })
-		assertEquals(112, vSept[0].percent)
+		assertEquals(listOf(MonthGoalStatus.KEPT, MonthGoalStatus.EXCEEDED, MonthGoalStatus.MISSED), vSept.map { it.status })	// charges fixes, vie courante, investissements
+		assertEquals(listOf(eur(900.0), eur(620.0), eur(200.0)), vSept.map { it.actual })
+		assertEquals(112, vSept[1].percent)
 		assertEquals(1, vSept.count { it.success })
 		val vOct  = evaluateMonth(planMonth(kBudget, kData, YearMonth.of(2026, 10), kToday), kData, kBudget, kToday)	// octobre
 		assertEquals(listOf(MonthGoalStatus.IN_PROGRESS, MonthGoalStatus.IN_PROGRESS, MonthGoalStatus.REACHED), vOct.map { it.status })
-		assertEquals(eur(300.0), vOct[0].actual)
+		assertEquals(eur(300.0), vOct[1].actual)
 	}
 
 	/*

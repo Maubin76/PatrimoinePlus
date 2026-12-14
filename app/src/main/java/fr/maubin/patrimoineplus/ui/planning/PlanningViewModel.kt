@@ -33,15 +33,13 @@ import fr.maubin.patrimoineplus.ui.budget.ExpenseTheme
 	accounts    : comptes (tous)
 	categories  : catégories (toutes)
 	properties  : biens détenus (qu'un nouveau crédit peut financer)
-	domains     : domaines du budget choisis pour les catégories (sections des récurrences)
 */
 data class PlanningState(
 	val recurrences : List<Recurrence>   = emptyList(),
 	val loans       : List<Loan>         = emptyList(),
 	val accounts    : List<Account>      = emptyList(),
 	val categories  : List<Category>     = emptyList(),
-	val properties  : List<PropertyItem> = emptyList(),
-	val domains     : Map<String, ExpenseTheme> = emptyMap()
+	val properties  : List<PropertyItem> = emptyList()
 )
 
 /*
@@ -67,8 +65,7 @@ class PlanningViewModel @Inject constructor(
 	val state: StateFlow<PlanningState> =
 		combine(inPlanning.observeRecurrences(), inPlanning.observeLoans(), inAccounts.observeAccounts(), inCategories.observeCategories(), inTransactions.observeTransactions()) { inRecs, inLoans, inList, inCats, inTxs ->
 			PlanningState(inRecs, inLoans, inList, inCats.sortedBy { it.sortOrder }, propertyItems(inTxs, inList).filter { it.heldAt(LocalDate.now(inClock)) })
-		}.combine(inPlanning.observeDomains()) { inState, inDomains -> inState.copy(domains = inDomains) }
-			.stateIn(viewModelScope, SharingStarted.Eagerly, PlanningState())
+		}.stateIn(viewModelScope, SharingStarted.Eagerly, PlanningState())
 
 	// Date du jour.
 	fun today(): LocalDate = LocalDate.now(inClock)

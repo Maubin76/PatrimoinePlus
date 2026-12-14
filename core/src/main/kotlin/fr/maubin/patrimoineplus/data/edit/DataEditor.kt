@@ -51,7 +51,8 @@ import fr.maubin.patrimoineplus.data.backup.ThemeDto
 import fr.maubin.patrimoineplus.domain.calc.themeError
 import fr.maubin.patrimoineplus.domain.calc.hexOf
 import fr.maubin.patrimoineplus.domain.calc.parseHexColor
-import fr.maubin.patrimoineplus.domain.calc.nextOrder
+import fr.maubin.patrimoineplus.domain.calc.nextOrder
+import fr.maubin.patrimoineplus.ui.budget.isLoanCategory
 
 private const val kPositiveValues = "Quantité et cours doivent être positifs."		// refus d'une valeur nulle ou négative
 
@@ -865,7 +866,7 @@ class DataEditor(
 	{
 		var vFile = inFile																// contenu modifié
 		val vCategory = inLoan.categoryId.takeIf { inId -> vFile.categories.any { it.id == inId } }
-			?: vFile.categories.firstOrNull { it.kind == CategoryKind.EXPENSE.name && !it.archived && themeOfCategory(it.name) == ExpenseTheme.CREDIT }?.id
+			?: vFile.categories.firstOrNull { it.kind == CategoryKind.EXPENSE.name && !it.archived && isLoanCategory(it.name) }?.id
 			?: when (val vCreated = createCategory(vFile, "Crédit", "bank", CategoryKind.EXPENSE))
 			{
 				is EditResult.Done    -> { vFile = vCreated.file; vCreated.id!! }

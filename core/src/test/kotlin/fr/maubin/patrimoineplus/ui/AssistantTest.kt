@@ -75,7 +75,7 @@ class AssistantTest
 	@Test
 	fun happy()
 	{
-		val vMood = assistantMood(209_338, budget(theme(ExpenseTheme.DAILY, 50_000, 30_000)), listOf(goal("Matelas", GoalStatus.REACHED)))	// humeur
+		val vMood = assistantMood(209_338, budget(theme(ExpenseTheme.LIVING, 50_000, 30_000)), listOf(goal("Matelas", GoalStatus.REACHED)))	// humeur
 		assertEquals(Mood.HAPPY, vMood.mood)
 		assertEquals("Bonne nouvelle ! Votre patrimoine grimpe ce mois-ci. L’objectif « Matelas » est atteint, bravo ! Le budget du mois tient bon pour l’instant. Continuez comme ça !", vMood.speech)
 	}
@@ -89,11 +89,11 @@ class AssistantTest
 	{
 		val vMood = assistantMood(
 			50_000,
-			budget(theme(ExpenseTheme.DAILY, 40_000, 44_200), theme(ExpenseTheme.PLEASURE, 10_000, 25_000), theme(ExpenseTheme.HOUSING, 90_000, 90_000)),
+			budget(theme(ExpenseTheme.LIVING, 40_000, 44_200), theme(ExpenseTheme.PLEASURE, 10_000, 25_000), theme(ExpenseTheme.FIXED, 90_000, 90_000)),
 			listOf(goal("Voyage", GoalStatus.OVERDUE), goal("Matelas", GoalStatus.REACHED))
 		)																				// humeur
 		assertEquals(Mood.WORRIED, vMood.mood)
-		assertEquals(listOf("Vos petits plaisirs ont un peu débordé du budget ce mois-ci.", "Les dépenses du quotidien dépassent ce que vous aviez prévu ce mois-ci.", "L’échéance de « Voyage » est passée sans qu’il soit atteint."), vMood.remarks.map { it.text })
+		assertEquals(listOf("Vos petits plaisirs ont un peu débordé du budget ce mois-ci.", "Les dépenses courantes dépassent ce que vous aviez prévu ce mois-ci.", "L’échéance de « Voyage » est passée sans qu’il soit atteint."), vMood.remarks.map { it.text })
 		assertEquals(listOf(AssistantTarget.BUDGET, AssistantTarget.BUDGET, AssistantTarget.GOALS), vMood.remarks.map { it.target })
 		assertTrue(vMood.speech.startsWith("Hmm, quelques petites choses à surveiller…"))
 		assertTrue(vMood.speech.endsWith("On lève un peu le pied ?"))
@@ -108,7 +108,7 @@ class AssistantTest
 	@Test
 	fun noFigures()
 	{
-		val vMood = assistantMood(-1_234_567, budget(theme(ExpenseTheme.TRANSPORT, 100, 98_765)), listOf(goal("Voyage", GoalStatus.BEHIND)))	// humeur
+		val vMood = assistantMood(-1_234_567, budget(theme(ExpenseTheme.LIVING, 100, 98_765)), listOf(goal("Voyage", GoalStatus.BEHIND)))	// humeur
 		assertTrue(vMood.speech, vMood.speech.none { it.isDigit() })
 	}
 }

@@ -10,7 +10,8 @@ import java.time.YearMonth
 import fr.maubin.patrimoineplus.domain.model.Account
 import fr.maubin.patrimoineplus.domain.model.Ownership
 import fr.maubin.patrimoineplus.domain.model.Profile
-import fr.maubin.patrimoineplus.domain.model.Transaction
+import fr.maubin.patrimoineplus.domain.model.Transaction
+import fr.maubin.patrimoineplus.domain.model.Category
 
 private val kJson = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }	// format du fichier du budget
 
@@ -26,43 +27,134 @@ enum class BudgetSection(val label: String)
 }
 
 /*
-	Thème d'une dépense du budget : regroupe les dépenses dans le schéma, et
-	donne leur réel du mois par les catégories d'opérations qui lui
-	correspondent (voir themeOfCategory).
+	Groupe d'une dépense, le même dans le budget, les objectifs du mois et
+	le cashflow : chaque catégorie de dépense appartient à un groupe (choisi,
+	sinon tiré de son nom, voir themeOfCategory). Les investissements forment
+	à côté un sixième groupe, la rubrique Investissements du budget.
 	label : nom affiché
 */
 enum class ExpenseTheme(val label: String)
 {
-	DAILY("Vie quotidienne"),														// alimentation, santé… : toutes les autres catégories
-	PLEASURE("Plaisirs"),															// catégorie « Plaisir(s) », « Loisir(s) » ou « Sortie(s) »
-	SUBSCRIPTIONS("Abonnements"),													// catégorie « Abonnements »
-	TRANSPORT("Transports"),														// catégorie « Transport(s) »
-	HOUSING("Logement"),															// catégorie « Logement »
-	CREDIT("Crédit")																// catégorie « Crédit », « Prêt » ou « Emprunt »
+	FIXED("Charges fixes"),															// même montant chaque mois : logement, assurances, abonnements, impôts, crédits
+	LIVING("Vie courante"),															// variable mais indispensable : alimentation, transports, santé
+	PLEASURE("Plaisirs"),															// variable et choisi : restaurants, sorties, loisirs, shopping
+	PROJECTS("Projets et occasions"),												// irrégulier, à provisionner : vacances, cadeaux
+	MISC("Imprévus / Divers")														// le reste, à garder petit
 }
 
+// Anciens thèmes du budget (avant les groupes), relus dans leur groupe.
+private val kLegacyThemes = mapOf(
+	"DAILY" to ExpenseTheme.LIVING, "Vie quotidienne" to ExpenseTheme.LIVING,
+	"SUBSCRIPTIONS" to ExpenseTheme.FIXED, "Abonnements" to ExpenseTheme.FIXED,
+	"TRANSPORT" to ExpenseTheme.LIVING, "Transports" to ExpenseTheme.LIVING,
+	"HOUSING" to ExpenseTheme.FIXED, "Logement" to ExpenseTheme.FIXED,
+	"CREDIT" to ExpenseTheme.FIXED, "Crédit" to ExpenseTheme.FIXED
+)
+
 /*
-	Thème d'une catégorie de dépense, d'après son nom (sans accents ni
-	majuscules, singulier ou pluriel) : Logement, Transport(s), Abonnement(s),
-	Crédit / Prêt / Emprunt, Plaisir(s) / Loisir(s) / Sortie(s) ; toute autre
-	catégorie relève de la vie quotidienne.
+	Groupe lu d'un fichier : nom ou libellé d'un groupe, ou d'un ancien thème
+	(Vie quotidienne et Transports → Vie courante ; Logement, Abonnements et
+	Crédit → Charges fixes). Lève IllegalArgumentException s'il est inconnu.
+	inStored : valeur lue
+*/
+fun expenseThemeOf(inStored: String): ExpenseTheme =
+	ExpenseTheme.entries.firstOrNull { it.name == inStored || it.label.equals(inStored, ignoreCase = true) }
+		?: kLegacyThemes[inStored]
+		?: kLegacyThemes.entries.firstOrNull { it.key.equals(inStored, ignoreCase = true) }?.value
+		?: throw IllegalArgumentException("Groupe de dépenses inconnu : « $inStored ».")
+
+/*
+	Mots du nom d'une catégorie qui la rangent dans un groupe (début de mot,
+	sans accents ni majuscules).
+*/
+private val kGroupWords = listOf(
+	ExpenseTheme.FIXED    to listOf("logement", "loyer", "charge", "electricite", "energie", "gaz", "internet", "box", "assurance", "mutuelle", "abonnement", "telephon", "mobile", "streaming", "impot", "taxe", "credit", "pret", "emprunt", "mensualite"),
+	ExpenseTheme.LIVING   to listOf("alimentation", "course", "supermarche", "cantine", "repas", "transport", "essence", "carburant", "peage", "navigo", "train", "parking", "sante", "pharmacie", "medecin", "consultation", "mutuel", "enfant", "ecole", "creche", "scolar"),
+	ExpenseTheme.PLEASURE to listOf("restaurant", "resto", "sortie", "loisir", "activite", "plaisir", "shopping", "vetement", "habillement", "bar", "cinema", "culture", "jeu", "sport"),
+	ExpenseTheme.PROJECTS to listOf("vacance", "voyage", "cadeau", "noel", "anniversaire", "projet", "fete", "mariage"),
+	ExpenseTheme.MISC     to listOf("divers", "imprevu", "autre", "retrait", "espece")
+)
+
+/*
+	Groupe d'une catégorie de dépense d'après son nom (sans accents ni
+	majuscules, singulier ou pluriel) : Charges fixes (logement, assurances,
+	abonnements, impôts, crédits…), Vie courante (alimentation, transports,
+	santé…), Plaisirs (restaurants, sorties, loisirs, shopping…), Projets et
+	occasions (vacances, cadeaux…) ; tout autre nom va dans Imprévus / Divers.
+	« Prêt-à-porter » est du shopping, pas un crédit.
 	inName : nom de la catégorie
 */
 fun themeOfCategory(inName: String): ExpenseTheme
 {
-	val vKey   = java.text.Normalizer.normalize(inName.trim().lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")	// nom sans accents
-	val vFirst = vKey.split(Regex("[^a-z]+")).firstOrNull { it.isNotEmpty() }.orEmpty()	// premier mot
-	val vLoan  = vFirst in setOf("credit", "credits", "pret", "prets", "emprunt", "emprunts") && !Regex("^pret[^a-z]+a[^a-z]+porter").containsMatchIn(vKey)	// crédit, prêt, emprunt (pas « prêt-à-porter »)
-	return when
-	{
-		vKey.startsWith("logement")                                                     -> ExpenseTheme.HOUSING
-		vKey.startsWith("transport")                                                    -> ExpenseTheme.TRANSPORT
-		vKey.startsWith("abonnement")                                                   -> ExpenseTheme.SUBSCRIPTIONS
-		vLoan                                                                           -> ExpenseTheme.CREDIT
-		vFirst in setOf("plaisir", "plaisirs", "loisir", "loisirs", "sortie", "sorties") -> ExpenseTheme.PLEASURE
-		else                                                                            -> ExpenseTheme.DAILY
-	}
+	val vKey   = plainName(inName)																// nom sans accents
+	val vWords = vKey.split(Regex("[^a-z]+")).filter { it.isNotEmpty() }					// mots
+	if (Regex("^pret[^a-z]+a[^a-z]+porter").containsMatchIn(vKey)) return ExpenseTheme.PLEASURE
+	return kGroupWords.firstOrNull { (_, inWords) -> vWords.any { inWord -> inWords.any { inWord.startsWith(it) } } }?.first ?: ExpenseTheme.MISC
 }
+
+/*
+	Vrai pour une catégorie d'intérêts d'emprunt (« Crédit », « Prêt »,
+	« Emprunt », pas « Prêt-à-porter ») : catégorie proposée pour les intérêts
+	d'un crédit.
+	inName : nom de la catégorie
+*/
+fun isLoanCategory(inName: String): Boolean
+{
+	val vKey   = plainName(inName)																// nom sans accents
+	val vFirst = vKey.split(Regex("[^a-z]+")).firstOrNull { it.isNotEmpty() }.orEmpty()	// premier mot
+	return vFirst in setOf("credit", "credits", "pret", "prets", "emprunt", "emprunts") && !Regex("^pret[^a-z]+a[^a-z]+porter").containsMatchIn(vKey)
+}
+
+/*
+	Nom sans accents ni majuscules, espaces autour retirés.
+	inName : nom
+*/
+fun plainName(inName: String): String =
+	java.text.Normalizer.normalize(inName.trim().lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+
+/*
+	Vrai si deux noms désignent la même chose : sans accents ni majuscules,
+	au singulier ou au pluriel (« Cadeau » et « cadeaux »).
+	inA : premier nom
+	inB : second nom
+*/
+fun sameName(
+	inA : String,
+	inB : String
+): Boolean
+{
+	val vSingular = { inName: String -> plainName(inName).replace(Regex("[sx]$"), "") }	// au singulier
+	return vSingular(inA) == vSingular(inB)
+}
+
+/*
+	Catégorie de dépense conseillée.
+	name : nom
+	icon : clé d'icône
+*/
+data class SuggestedCategory(
+	val name : String,
+	val icon : String
+)
+
+// Catégories de dépense conseillées pour les cinq groupes, dans l'ordre des groupes.
+val kSuggestedCategories = listOf(
+	SuggestedCategory("Logement", "home"), SuggestedCategory("Assurances", "shield"), SuggestedCategory("Abonnements", "repeat"), SuggestedCategory("Impôts", "bank"),
+	SuggestedCategory("Alimentation", "cart"), SuggestedCategory("Transport", "car"), SuggestedCategory("Santé", "health"),
+	SuggestedCategory("Restaurants", "food"), SuggestedCategory("Loisirs", "ticket"), SuggestedCategory("Shopping", "bag"),
+	SuggestedCategory("Vacances", "plane"), SuggestedCategory("Cadeaux", "gift"),
+	SuggestedCategory("Divers", "dots")
+)
+
+/*
+	Catégories conseillées qui manquent parmi les noms donnés.
+	inNames : noms des catégories de dépense existantes
+*/
+fun missingSuggestions(inNames: List<String>): List<SuggestedCategory> =
+	kSuggestedCategories.filter { inSuggested -> inNames.none { sameName(it, inSuggested.name) } }
+
+// Catégorie du montant prévu pour le capital des crédits (ligne de dépense sans vraie catégorie).
+const val kCapitalCategory = "*capital"
 
 /*
 	Ligne du budget prévisionnel mensuel.
@@ -70,11 +162,12 @@ fun themeOfCategory(inName: String): ExpenseTheme
 	section    : rubrique
 	name       : nom libre
 	amount     : montant mensuel prévu, en centimes (positif)
-	categoryId : catégorie suivie (entrées) pour comparer au réel ; null sinon.
-	             Ancien budget : catégorie d'une dépense, qui en donne le thème
+	categoryId : entrée : catégorie suivie pour comparer au réel ; dépense : sa
+	             catégorie (une ligne par catégorie, montant prévu ; kCapitalCategory
+	             pour le capital des crédits) ; null sinon
 	accountId  : compte suivi (investissements : versements reçus) ; null sinon
-	theme      : thème d'une dépense ; null pour une entrée, un investissement,
-	             ou une dépense d'un ancien budget (thème tiré de sa catégorie)
+	theme      : groupe d'une ancienne dépense libre, pas encore rattachée à une
+	             catégorie (« à rattacher ») ; null sinon
 	profileId  : membre de la famille d'un investissement ; null : celui du
 	             compte suivi (premier propriétaire), ou aucun
 */
@@ -116,6 +209,47 @@ data class Budget(
 		inCategoryId : String,
 		inName       : String
 	): ExpenseTheme = domains[inCategoryId] ?: themeOfCategory(inName)
+
+	/*
+		Groupe d'une ligne de dépense : celui de sa catégorie (Charges fixes
+		pour le capital des crédits), sinon celui d'une ancienne ligne libre
+		(Imprévus / Divers par défaut).
+		inLine  : ligne de dépense
+		inNames : noms des catégories, par identifiant
+	*/
+	fun themeOfLine(
+		inLine  : BudgetLine,
+		inNames : Map<String, String>
+	): ExpenseTheme =
+		when (val vId = inLine.categoryId)
+		{
+			kCapitalCategory -> ExpenseTheme.FIXED
+			null             -> inLine.theme ?: ExpenseTheme.MISC
+			else             -> inNames[vId]?.let { themeOf(vId, it) } ?: inLine.theme ?: ExpenseTheme.MISC
+		}
+
+	/*
+		Montant prévu pour une catégorie de dépense (0 sans ligne).
+		inCategoryId : catégorie, ou kCapitalCategory
+	*/
+	fun plannedFor(inCategoryId: String): Long = lines.filter { it.section == BudgetSection.EXPENSE && it.categoryId == inCategoryId }.sumOf { it.amount }
+
+	/*
+		Budget dont le montant prévu d'une catégorie de dépense est remplacé
+		(ligne d'identifiant stable « cat:<catégorie> », retirée à 0).
+		inCategoryId : catégorie, ou kCapitalCategory
+		inName       : nom de la catégorie
+		inAmount     : montant mensuel prévu, en centimes
+	*/
+	fun withPlanned(
+		inCategoryId : String,
+		inName       : String,
+		inAmount     : Long
+	): Budget
+	{
+		val vKept = lines.filterNot { it.section == BudgetSection.EXPENSE && it.categoryId == inCategoryId }	// autres lignes
+		return copy(lines = if (inAmount <= 0L) vKept else vKept + BudgetLine("cat:$inCategoryId", BudgetSection.EXPENSE, inName, inAmount, categoryId = inCategoryId))
+	}
 
 	/*
 		Total prévu d'une rubrique.
@@ -176,6 +310,30 @@ fun budgetScope(
 }
 
 /*
+	Budget dont les anciennes dépenses libres portant le nom d'une catégorie
+	de dépense (sans accents ni majuscules, singulier ou pluriel) deviennent le
+	montant prévu de cette catégorie, et dont les lignes d'une même catégorie
+	sont réunies en une seule (identifiant stable « cat:<catégorie> » : deux
+	appareils qui reprennent le même budget écrivent la même chose). Les autres
+	lignes libres restent « à rattacher ».
+	inCategories : catégories
+*/
+fun Budget.normalized(inCategories: List<Category>): Budget
+{
+	val vExpenses = inCategories.filter { it.kind == CategoryKind.EXPENSE }					// catégories de dépense
+	val vLines    = lines.map { inLine ->
+		if (inLine.section != BudgetSection.EXPENSE || inLine.categoryId != null) inLine
+		else vExpenses.filter { !it.archived }.ifEmpty { vExpenses }.firstOrNull { sameName(it.name, inLine.name) }?.let { inLine.copy(categoryId = it.id, theme = null) } ?: inLine
+	}																						// lignes rattachées par leur nom
+	val vNames    = vExpenses.associate { it.id to it.name }								// noms des catégories
+	val vMerged   = vLines.filter { it.section == BudgetSection.EXPENSE && it.categoryId != null }.groupBy { it.categoryId!! }.map { (inId, inGroup) ->
+		BudgetLine("cat:$inId", BudgetSection.EXPENSE, if (inId == kCapitalCategory) kRepaidCapital else vNames[inId] ?: inGroup.first().name, inGroup.sumOf { it.amount }, categoryId = inId)
+	}																						// une ligne par catégorie
+	val vResult   = vLines.filterNot { it.section == BudgetSection.EXPENSE && it.categoryId != null } + vMerged	// budget repris
+	return if (vResult.toSet() == lines.toSet() && vResult.size == lines.size) this else copy(lines = vResult)
+}
+
+/*
 	Budget en texte (fichier du PC).
 	inBudget : budget
 */
@@ -185,7 +343,8 @@ fun encodeBudget(inBudget: Budget): String = kJson.encodeToString(Budget.seriali
 	Budget lu d'un texte ; vide s'il est illisible.
 	inText : contenu du fichier
 */
-fun decodeBudget(inText: String): Budget = runCatching { kJson.decodeFromString(Budget.serializer(), inText) }.getOrDefault(Budget())
+fun decodeBudget(inText: String): Budget =
+	runCatching { kJson.decodeFromString(Budget.serializer(), kLegacyThemes.entries.filter { it.key.all { inChar -> inChar.isUpperCase() } }.fold(inText) { inAcc, (inOld, inNew) -> inAcc.replace("\"$inOld\"", "\"${inNew.name}\"") }) }.getOrDefault(Budget())
 
 /*
 	Ligne du budget comparée au réel d'un mois.
@@ -276,7 +435,7 @@ fun compareBudget(
 	val vKinds    = inData.categories.associate { it.id to it.kind }					// nature des catégories
 	val vNames    = inData.categories.associate { it.id to it.name }					// nom des catégories
 	val vScope    = budgetScope(inBudget, inData.accounts)								// comptes suivis
-	val vThemeOf  = { inLine: BudgetLine -> inLine.theme ?: inLine.categoryId?.let { inId -> vNames[inId]?.let { inBudget.themeOf(inId, it) } } ?: ExpenseTheme.DAILY }	// thème d'une dépense
+	val vThemeOf  = { inLine: BudgetLine -> inBudget.themeOfLine(inLine, vNames) }	// groupe d'une dépense
 	val vActual   = { inLine: BudgetLine ->
 		when
 		{
@@ -294,35 +453,40 @@ fun compareBudget(
 	val vViews  = inBudget.lines.map { BudgetLineView(it, vActual(it), if (it.section == BudgetSection.EXPENSE) vThemeOf(it) else null) }	// lignes comparées
 	val vSpent  = themeSpending(inData, inMonth, inBudget)								// dépenses nettes du mois par thème
 	val vThemes = ExpenseTheme.entries.mapNotNull { inTheme ->
-		vViews.filter { it.theme == inTheme }.takeIf { it.isNotEmpty() }?.let { ThemeView(inTheme, it, vSpent[inTheme] ?: 0L) }
-	}																				// thèmes du budget
+		val vLines = vViews.filter { it.theme == inTheme }									// lignes du groupe
+		if (vLines.isEmpty() && (vSpent[inTheme] ?: 0L) == 0L) null else ThemeView(inTheme, vLines, vSpent[inTheme] ?: 0L)
+	}																				// groupes prévus ou dépensés
 	return BudgetView(inMonth, vViews, inBudget, vThemes)
 }
 
 /*
-	Dépense d'un mois dans une catégorie (détail d'un domaine).
-	categoryId : catégorie ; null pour le capital remboursé des crédits
+	Dépense d'un mois dans une catégorie (détail d'un groupe).
+	categoryId : catégorie ; null pour le capital remboursé des crédits et pour
+	             une ancienne ligne libre du budget
 	name       : nom affiché
 	amount     : dépenses nettes du mois (remboursements déduits)
+	planned    : montant prévu au budget
 */
 data class CategorySpend(
 	val categoryId : String?,
 	val name       : String,
-	val amount     : Long
+	val amount     : Long,
+	val planned    : Long = 0
 )
 
 const val kRepaidCapital = "Capital remboursé"									// ligne du capital remboursé dans le détail du domaine Crédit
 
 /*
-	Dépenses nettes d'un mois par domaine et par catégorie (remboursements
-	déduits), sur les comptes suivis par le budget, chaque catégorie rangée
-	dans son domaine (choisi, sinon tiré de son nom) ; le domaine Crédit
-	compte aussi le capital remboursé sur les comptes Crédit qui ne sont pas
-	suivis en investissement (ligne « Capital remboursé »). Catégories de la
-	plus forte à la plus faible.
+	Dépenses et montants prévus d'un mois par groupe et par catégorie, sur
+	les comptes suivis par le budget (dépenses nettes, remboursements
+	déduits), chaque catégorie dans son groupe (choisi, sinon tiré de son
+	nom) : catégories dépensées ou prévues au budget, capital remboursé des
+	crédits non suivis en investissement (« Capital remboursé », Charges
+	fixes), anciennes lignes libres à rattacher (prévu seulement). Du plus
+	dépensé au moins dépensé, puis du plus prévu au moins prévu.
 	inData   : données
 	inMonth  : mois
-	inBudget : budget (domaines, comptes suivis, comptes suivis en investissement)
+	inBudget : budget (montants prévus, groupes, comptes suivis)
 */
 fun themeDetails(
 	inData   : DataSet,
@@ -334,20 +498,25 @@ fun themeDetails(
 	val vScope    = budgetScope(inBudget, inData.accounts)								// comptes suivis
 	val vExpense  = inData.categories.filter { it.kind == CategoryKind.EXPENSE }.associateBy { it.id }	// catégories de dépense
 	val vTracked  = inBudget.trackedAccounts											// comptes suivis en investissement
-	val vDetails  = vMonthTxs
+	val vSpent    = vMonthTxs
 		.filter { it.hasCategory && it.categoryId in vExpense && vScope.covers(it) }
 		.groupBy { it.categoryId!! }
-		.map { (inId, inTxs) -> CategorySpend(inId, vExpense.getValue(inId).name, -inTxs.sumOf { vScope.categoryAmount(it) }) }
-		.filter { it.amount != 0L }
-		.groupBy { inBudget.themeOf(it.categoryId!!, it.name) }
-		.mapValues { (_, inList) -> inList.sortedByDescending { it.amount } }
-		.toMutableMap()																// dépenses nettes par domaine et catégorie
+		.mapValues { (_, inTxs) -> -inTxs.sumOf { vScope.categoryAmount(it) } }		// dépenses nettes par catégorie
+	val vExpenseLines = inBudget.lines.filter { it.section == BudgetSection.EXPENSE }	// lignes de dépense
+	val vCategoryIds  = (vSpent.filterValues { it != 0L }.keys + vExpenseLines.mapNotNull { it.categoryId }.filter { it in vExpense }).distinct()	// catégories à détailler
+	val vRows     = vCategoryIds.map { inId ->
+		inBudget.themeOf(inId, vExpense.getValue(inId).name) to CategorySpend(inId, vExpense.getValue(inId).name, vSpent[inId] ?: 0L, inBudget.plannedFor(inId))
+	}.toMutableList()																	// catégories
 	val vLoans    = inData.accounts.filter { it.type == AccountType.LOAN }.map { it.id }.toSet()	// comptes Crédit
 	val vRepaid   = vMonthTxs
 		.filter { (it.kind == TransactionKind.TRANSFER || it.kind == TransactionKind.LOAN_PAYMENT) && vScope.covers(it) }
 		.sumOf { inTx -> inTx.postings.filter { it.accountId in vLoans && it.accountId !in vTracked && it.amountCents > 0 }.sumOf { it.amountCents } }	// capital remboursé dans le mois
-	if (vRepaid != 0L) vDetails[ExpenseTheme.CREDIT] = (vDetails[ExpenseTheme.CREDIT].orEmpty() + CategorySpend(null, kRepaidCapital, vRepaid)).sortedByDescending { it.amount }
-	return vDetails
+	val vCapital  = inBudget.plannedFor(kCapitalCategory)								// capital prévu
+	if (vRepaid != 0L || vCapital != 0L) vRows += ExpenseTheme.FIXED to CategorySpend(null, kRepaidCapital, vRepaid, vCapital)
+	vExpenseLines.filter { it.categoryId == null || (it.categoryId != kCapitalCategory && it.categoryId !in vExpense) }.forEach { inLine ->
+		vRows += (inLine.theme ?: ExpenseTheme.MISC) to CategorySpend(null, inLine.name.ifBlank { "Ligne sans nom" }, 0L, inLine.amount)
+	}																					// anciennes lignes libres
+	return vRows.groupBy({ it.first }, { it.second }).mapValues { (_, inList) -> inList.sortedWith(compareByDescending<CategorySpend> { it.amount }.thenByDescending { it.planned }) }
 }
 
 /*

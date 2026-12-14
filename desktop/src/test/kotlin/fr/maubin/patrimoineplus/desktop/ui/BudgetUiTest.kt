@@ -47,6 +47,11 @@ import fr.maubin.patrimoineplus.ui.theme.DeskTheme
 import fr.maubin.patrimoineplus.ui.budget.cashFlow
 import fr.maubin.patrimoineplus.ui.budget.compareBudget
 import fr.maubin.patrimoineplus.ui.budget.investmentMembers
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isPopup
+import fr.maubin.patrimoineplus.ui.budget.normalized
+import androidx.compose.ui.test.hasContentDescription
 
 /*
 	Budget prévisionnel dans l'interface du PC (sans écran), page de
@@ -85,9 +90,10 @@ class BudgetUiTest
 	}
 
 	/*
-		Budget suivi sur les catégories et comptes de la démonstration : écran
-		et schéma ; ligne ajoutée par l'interface ; budget relu par un nouveau
-		contrôleur (lancement suivant).
+		Budget de la démonstration : écran et schéma ; cinq groupes de dépenses,
+		une ligne par catégorie (montant prévu saisi), ancienne ligne libre
+		rattachée à une catégorie, groupe d'une catégorie changé par son menu ;
+		budget rangé dans le fichier d'échange.
 	*/
 	@Test
 	fun budgetScreen()
@@ -101,7 +107,7 @@ class BudgetUiTest
 			BudgetLine("3", BudgetSection.EXPENSE, "Courses", 45_000, categoryId = vCat("Alimentation")),
 			BudgetLine("4", BudgetSection.EXPENSE, "Transport", 12_000, categoryId = vCat("Transport")),
 			BudgetLine("5", BudgetSection.EXPENSE, "Loisirs", 15_000, categoryId = vCat("Loisirs")),		// ancien budget : thème tiré de la catégorie
-			BudgetLine("8", BudgetSection.EXPENSE, "Crédit auto", 20_000, theme = ExpenseTheme.CREDIT),
+			BudgetLine("8", BudgetSection.EXPENSE, "Crédit auto", 20_000, theme = ExpenseTheme.FIXED),
 			BudgetLine("6", BudgetSection.INVESTMENT, "Livret A", 50_000, accountId = vData.accounts.first { it.name == "Livret A" }.id),
 			BudgetLine("7", BudgetSection.INVESTMENT, "PEA", 40_000, accountId = vData.accounts.first { it.name == "PEA" }.id)
 		)))
@@ -114,21 +120,26 @@ class BudgetUiTest
 		fCompose.onNodeWithText("Budget prévisionnel").assertExists()
 		fCompose.onNodeWithText("Cashflow").assertExists()
 		listOf("Réel du mois", "Écart", "Prévu", "Montant", "Thème").forEach { assertTrue(it, fCompose.onAllNodesWithText(it).fetchSemanticsNodes().isEmpty()) }	// ni suivi ni en-têtes de colonnes
-		ExpenseTheme.entries.forEach { fCompose.onNodeWithContentDescription("Ajouter une ligne à ${it.label}").assertExists() }	// les six thèmes, même vides, avec leur « + »
-		assertTrue(fCompose.onAllNodesWithText("Ajouter une ligne").fetchSemanticsNodes().isEmpty())	// boutons réduits à « + »
-		fCompose.onNodeWithContentDescription("Ajouter une ligne à Abonnements").performScrollTo().performClick()	// thème Abonnements, vide jusque-là
+		ExpenseTheme.entries.forEach { assertTrue(it.label, fCompose.onAllNodesWithText(it.label).fetchSemanticsNodes().isNotEmpty()) }	// les cinq groupes de dépenses
+		assertEquals(95_000L, vApp.budget.value.plannedFor(vCat("Logement")))			// ligne « Loyer » de la catégorie Logement : son montant prévu
+		fCompose.onNodeWithText("Crédit auto").performScrollTo().assertExists()
+		fCompose.onAllNodesWithText("à rattacher à une catégorie").fetchSemanticsNodes().let { assertEquals(1, it.size) }	// ligne libre sans catégorie
+		fCompose.onNode(hasSetTextAction() and hasAnyAncestor(hasContentDescription("Prévu pour Abonnements"))).performScrollTo().performTextInput("30")	// montant prévu d'une catégorie
 		fCompose.waitForIdle()
-		val vNew = vApp.budget.value.lines.single { it.name.isEmpty() }					// ligne ajoutée
-		File("build/captures-desktop/17-budget-ligne-vide.png").writeBytes(org.jetbrains.skia.Image.makeFromBitmap(fCompose.onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes)	// « 0,00 » grisé aligné sur les montants
-		assertEquals(BudgetSection.EXPENSE, vNew.section)
-		val vFields = fCompose.onAllNodes(hasSetTextAction())							// champs des lignes
-		val vCount  = vFields.fetchSemanticsNodes().size								// nombre de champs
-		assertEquals(ExpenseTheme.SUBSCRIPTIONS, vNew.theme)							// thème du « + » choisi
-		vFields[vCount - 8].performTextInput("Netflix")								// nom de la nouvelle ligne (suivie de la seconde colonne : Transports, Logement et Crédit)
-		vFields[vCount - 7].performTextInput("30")
+		assertEquals(3_000L, vApp.budget.value.plannedFor(vCat("Abonnements")))
+		File("build/captures-desktop/17-budget-ligne-vide.png").writeBytes(org.jetbrains.skia.Image.makeFromBitmap(fCompose.onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes)	// lignes des catégories et montants alignés
+		fCompose.onNodeWithContentDescription("Rattacher Crédit auto").performScrollTo().performClick()
 		fCompose.waitForIdle()
-		assertTrue(vApp.budget.value.lines.any { it.name == "Netflix" && it.amount == 3_000L && it.theme == ExpenseTheme.SUBSCRIPTIONS && it.categoryId == null })
-		assertEquals(vApp.budget.value, vApp.currentFile().budgetOf())					// rangé dans les données (fichier d'échange)
+		fCompose.onNode(hasText("Crédit") and hasAnyAncestor(isPopup())).performScrollTo().performClick()
+		fCompose.waitForIdle()
+		assertEquals(20_000L, vApp.budget.value.plannedFor(vCat("Crédit")))				// rattachée : montant de la catégorie Crédit
+		assertTrue(vApp.budget.value.lines.none { it.section == BudgetSection.EXPENSE && it.categoryId == null })
+		fCompose.onNodeWithContentDescription("Groupe de Loisirs").performScrollTo().performClick()
+		fCompose.waitForIdle()
+		fCompose.onNode(hasText("Projets et occasions") and hasAnyAncestor(isPopup())).performClick()
+		fCompose.waitForIdle()
+		assertEquals(ExpenseTheme.PROJECTS, vApp.budget.value.themeOf(vCat("Loisirs"), "Loisirs"))	// groupe choisi
+		assertEquals(vApp.budget.value, vApp.currentFile().budgetOf().normalized(vApp.workspace.value.data.categories))	// rangé dans les données (fichier d'échange)
 	}
 	/*
 		Investissements par membre (démonstration à deux profils) : un groupe
@@ -183,8 +194,8 @@ class BudgetUiTest
 		val vApp    = demo()																// démonstration à deux profils
 		vApp.setBudget(Budget(listOf(
 			BudgetLine("1", BudgetSection.INCOME, "Salaires", 520_000),
-			BudgetLine("2", BudgetSection.EXPENSE, "Courses", 60_000, theme = ExpenseTheme.DAILY),
-			BudgetLine("3", BudgetSection.EXPENSE, "Loyer", 110_000, theme = ExpenseTheme.HOUSING),
+			BudgetLine("2", BudgetSection.EXPENSE, "Courses", 60_000, theme = ExpenseTheme.LIVING),
+			BudgetLine("3", BudgetSection.EXPENSE, "Loyer", 110_000, theme = ExpenseTheme.FIXED),
 			BudgetLine("4", BudgetSection.INVESTMENT, "Livret A", 30_000),
 			BudgetLine("5", BudgetSection.INVESTMENT, "PEA d'Alex", 20_000, profileId = kDemoPartnerId)
 		)))

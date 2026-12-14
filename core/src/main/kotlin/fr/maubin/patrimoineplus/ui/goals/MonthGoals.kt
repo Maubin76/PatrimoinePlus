@@ -45,8 +45,8 @@ data class MonthGoal(
 	val theme  : ExpenseTheme? = null
 )
 {
-	// Intitulé : nom du thème, ou « Épargne du mois ».
-	val label: String get() = theme?.label ?: "Épargne du mois"
+	// Intitulé : nom du groupe de dépenses, ou « Investissements » (sixième groupe du budget).
+	val label: String get() = theme?.label ?: "Investissements"
 }
 
 /*

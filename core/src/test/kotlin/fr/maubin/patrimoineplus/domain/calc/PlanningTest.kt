@@ -163,7 +163,7 @@ class PlanningTest
 		assertNull(vEditor.applyDue(vLater, d("2026-11-12")))
 		assertTrue(validateBackup(vLater) is BackupRead.Valid)
 		assertEquals(vLater, (decodeBackup(encodeBackup(vLater)) as BackupRead.Valid).file)
-		val vBudget  = Budget(listOf(BudgetLine("c", BudgetSection.EXPENSE, "Prêt", eur(900.0), theme = ExpenseTheme.CREDIT)))	// budget
+		val vBudget  = Budget(listOf(BudgetLine("c", BudgetSection.EXPENSE, "Prêt", eur(900.0), theme = ExpenseTheme.FIXED)))	// budget
 		val vView    = compareBudget(vBudget, vLater.toDataSet(), java.time.YearMonth.of(2026, 11))	// novembre
 		val vPart    = amortization(vLoan).single { it.date == d("2026-11-10") }					// mensualité de novembre
 		assertEquals(vPart.capital + vPart.interest + vPart.insurance, vView.themes.single().actual)

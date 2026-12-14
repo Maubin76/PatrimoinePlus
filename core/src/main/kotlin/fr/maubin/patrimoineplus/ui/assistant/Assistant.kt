@@ -79,12 +79,11 @@ data class AssistantMood(
 */
 private fun overBudget(inTheme: ExpenseTheme): String = when (inTheme)
 {
-	ExpenseTheme.DAILY         -> "Les dépenses du quotidien dépassent ce que vous aviez prévu ce mois-ci."
-	ExpenseTheme.PLEASURE      -> "Vos petits plaisirs ont un peu débordé du budget ce mois-ci."
-	ExpenseTheme.SUBSCRIPTIONS -> "Les abonnements coûtent plus que prévu ce mois-ci."
-	ExpenseTheme.TRANSPORT     -> "Les transports dépassent le budget du mois."
-	ExpenseTheme.HOUSING       -> "Le logement coûte plus que prévu ce mois-ci."
-	ExpenseTheme.CREDIT        -> "Les crédits pèsent plus lourd que prévu ce mois-ci."
+	ExpenseTheme.FIXED    -> "Les charges fixes coûtent plus que prévu ce mois-ci."
+	ExpenseTheme.LIVING   -> "Les dépenses courantes dépassent ce que vous aviez prévu ce mois-ci."
+	ExpenseTheme.PLEASURE -> "Vos petits plaisirs ont un peu débordé du budget ce mois-ci."
+	ExpenseTheme.PROJECTS -> "Les projets et occasions dépassent ce que vous aviez mis de côté ce mois-ci."
+	ExpenseTheme.MISC     -> "Les imprévus et dépenses diverses dépassent le budget du mois : une catégorie manque peut-être."
 }
 
 /*

@@ -126,9 +126,9 @@ class LoanPaymentTest
 		assertEquals(-eur(25.0), vTotals.expenses)
 		assertEquals(-eur(821.94), vTotals.transfers)
 		val vData   = DataSet(listOf(kChecking, kCar), listOf(kGroceries), emptyList(), vLedger.transactions(), emptyList(), emptyList())	// données
-		val vBudget = compareBudget(Budget(listOf(fr.maubin.patrimoineplus.ui.budget.BudgetLine("a", fr.maubin.patrimoineplus.ui.budget.BudgetSection.EXPENSE, "Courses", eur(400.0), theme = ExpenseTheme.DAILY), fr.maubin.patrimoineplus.ui.budget.BudgetLine("b", fr.maubin.patrimoineplus.ui.budget.BudgetSection.EXPENSE, "Prêt", eur(900.0), theme = ExpenseTheme.CREDIT))), vData, YearMonth.of(2026, 9))								// budget de septembre
-		assertEquals(eur(25.0), vBudget.themes.single { it.theme == ExpenseTheme.DAILY }.actual)				// intérêts dans leur catégorie (Alimentation, ici)
-		assertEquals(eur(821.94), vBudget.themes.single { it.theme == ExpenseTheme.CREDIT }.actual)			// capital dans le thème Crédit
+		val vBudget = compareBudget(Budget(listOf(fr.maubin.patrimoineplus.ui.budget.BudgetLine("a", fr.maubin.patrimoineplus.ui.budget.BudgetSection.EXPENSE, "Courses", eur(400.0), theme = ExpenseTheme.LIVING), fr.maubin.patrimoineplus.ui.budget.BudgetLine("b", fr.maubin.patrimoineplus.ui.budget.BudgetSection.EXPENSE, "Prêt", eur(900.0), theme = ExpenseTheme.FIXED))), vData, YearMonth.of(2026, 9))								// budget de septembre
+		assertEquals(eur(25.0), vBudget.themes.single { it.theme == ExpenseTheme.LIVING }.actual)				// intérêts dans leur catégorie (Alimentation, ici)
+		assertEquals(eur(821.94), vBudget.themes.single { it.theme == ExpenseTheme.FIXED }.actual)			// capital dans le thème Crédit
 	}
 
 	/*

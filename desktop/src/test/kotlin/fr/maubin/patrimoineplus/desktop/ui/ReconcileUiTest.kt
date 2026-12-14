@@ -79,9 +79,9 @@ class ReconcileUiTest
 		assertEquals(vBefore, vApp.workspace.value.data.transactions.size)			// sans catégorie : rien n'est créé
 		fCompose.onNodeWithText("« Free Mobile »", substring = true).assertExists()
 		fCompose.onAllNodesWithText("Choisir…")[0].performClick()
-		fCompose.onNodeWithText("Abonnements").performClick()
+		fCompose.onNodeWithText("Abonnements").performScrollTo().performClick()					// menu plus long que la fenêtre : défilé jusqu'au choix
 		fCompose.onNodeWithText("Choisir…").performClick()
-		fCompose.onNodeWithText("Intérêts (revenu)").performClick()
+		fCompose.onNodeWithText("Intérêts (revenu)").performScrollTo().performClick()
 		fCompose.onNodeWithText("Créer les 2 opération(s) cochée(s)").performClick()
 		fCompose.waitForIdle()
 		val vAfter  = vApp.workspace.value.data.transactions							// opérations après

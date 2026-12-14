@@ -21,6 +21,7 @@ import fr.maubin.patrimoineplus.domain.calc.kFamilyView
 import fr.maubin.patrimoineplus.ui.goals.currentMonthPlan
 import java.time.LocalDate
 import java.time.YearMonth
+import fr.maubin.patrimoineplus.ui.budget.expenseThemeOf
 
 /*
 	Budget de la famille rangé dans le fichier d'échange (format 8) : un seul
@@ -31,7 +32,7 @@ import java.time.YearMonth
 fun BackupFile.budgetOf(): Budget =
 	Budget(
 		lines    = budgetLines(),
-		domains  = budgetDomains.associate { it.categoryId to ExpenseTheme.valueOf(it.theme) },
+		domains  = budgetDomains.associate { it.categoryId to expenseThemeOf(it.theme) },
 		accounts = budgetAccounts.map { it.accountId }
 	)
 
@@ -48,7 +49,7 @@ private fun BackupFile.budgetLines(): List<BudgetLine> =
 			amount     = inLine.amount,
 			categoryId = inLine.categoryId,
 			accountId  = inLine.accountId,
-			theme      = inLine.theme?.let { ExpenseTheme.valueOf(it) },
+			theme      = inLine.theme?.let { expenseThemeOf(it) },
 			profileId  = inLine.profileId
 		)
 	}
@@ -82,7 +83,7 @@ fun BackupFile.goalsByScope(): Map<String, Goals>
 					month     = inMonth,
 					confirmed = inRows.first().confirmed,
 					goals     = inRows.filter { it.kind != null }.map { inRow ->
-						MonthGoal(inRow.id.orEmpty(), MonthGoalKind.valueOf(inRow.kind!!), inRow.target, inRow.theme?.let { ExpenseTheme.valueOf(it) })
+						MonthGoal(inRow.id.orEmpty(), MonthGoalKind.valueOf(inRow.kind!!), inRow.target, inRow.theme?.let { expenseThemeOf(it) })
 					}
 				)
 			}.sortedBy { it.month }

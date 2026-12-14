@@ -71,7 +71,6 @@ private val kDay = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRANCE)			//
 	inToday      : date du jour
 	inOnAdd      : nouvelle récurrence
 	inOnOpen     : ouvre une récurrence
-	inDomains    : domaines du budget choisis pour les catégories
 */
 @Composable
 fun RecurrencesSection(
@@ -80,13 +79,12 @@ fun RecurrencesSection(
 	inCategories : List<Category>,
 	inToday      : LocalDate,
 	inOnAdd      : () -> Unit,
-	inOnOpen     : (Recurrence) -> Unit,
-	inDomains    : Map<String, ExpenseTheme> = emptyMap()
+	inOnOpen     : (Recurrence) -> Unit
 )
 {
 	val vNames  = inAccounts.associate { it.id to it.name }								// noms des comptes
 	val vColors = MaterialTheme.colorScheme												// palette courante
-	val vGroups = remember(inRecs, inCategories, inDomains) { groupRecurrences(inRecs, inCategories, inDomains) }	// par section, puis par libellé
+	val vGroups = remember(inRecs, inCategories) { groupRecurrences(inRecs, inCategories) }	// par section, puis par libellé
 	SectionHeader(inTitle = "Opérations récurrentes", inLinkLabel = "Ajouter", inOnLink = inOnAdd)
 	Spacer(Modifier.height(8.dp))
 	if (vGroups.isEmpty())
@@ -134,7 +132,6 @@ fun RecurrencesSection(
 	inOnSave     : enregistre ; reçoit les erreurs et le refus éventuel
 	inOnDelete   : supprime la récurrence modifiée
 	inOnDismiss  : fermeture
-	inDomains    : domaines du budget choisis pour les catégories (section automatique)
 */
 @Composable
 fun RecurrenceSheet(
@@ -143,8 +140,7 @@ fun RecurrenceSheet(
 	inCategories : List<Category>,
 	inOnSave     : (RecurrenceForm, (RecurrenceErrors, String?) -> Unit) -> Unit,
 	inOnDelete   : () -> Unit,
-	inOnDismiss  : () -> Unit,
-	inDomains    : Map<String, ExpenseTheme> = emptyMap()
+	inOnDismiss  : () -> Unit
 )
 {
 	var vForm    by remember { mutableStateOf(inStart) }									// saisie en cours
@@ -174,7 +170,7 @@ fun RecurrenceSheet(
 		DateInput(vForm.start, { vForm = vForm.copy(start = it) }, "Première échéance")
 		TextInput(vEndText, { vEndText = it }, "Fin (facultatif)", vErrors.end ?: vEndError, "JJ/MM/AAAA ; vide : sans fin")
 		TextInput(vForm.notes, { vForm = vForm.copy(notes = it) }, "Notes (facultatif)")
-		val vAuto = autoSection(vForm, inCategories, inDomains)								// section automatique
+		val vAuto = autoSection(vForm, inCategories)								// section automatique
 		Picker("Section", listOf<Pair<String?, String>>("" to "Automatique : ${vAuto.label}") + RecurrenceSection.entries.map { it.name to it.label }, vForm.section?.name ?: "", null) { inName ->
 			vForm = vForm.copy(section = RecurrenceSection.entries.firstOrNull { it.name == inName })
 		}

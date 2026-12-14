@@ -74,8 +74,7 @@ fun RecurringSection(
 	val vData  = inSpace.data																// données
 	val vNames = vData.accounts.associate { it.id to it.name }								// noms des comptes
 	val vToday = inSpace.today																// date du jour
-	val vBudget by inController.budget.collectAsState()										// budget (domaines des catégories)
-	val vGroups = remember(vData.recurrences, vData.categories, vBudget) { groupRecurrences(vData.recurrences, vData.categories, vBudget.domains) }	// par section, puis par libellé
+	val vGroups = remember(vData.recurrences, vData.categories) { groupRecurrences(vData.recurrences, vData.categories) }	// par section, puis par libellé
 	Column(
 		modifier            = Modifier.fillMaxWidth(),
 		verticalArrangement = Arrangement.spacedBy(20.dp)

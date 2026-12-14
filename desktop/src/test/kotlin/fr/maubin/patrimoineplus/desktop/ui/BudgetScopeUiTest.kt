@@ -44,10 +44,10 @@ import androidx.compose.ui.graphics.asSkiaBitmap
 
 /*
 	Budget global du PC : comptes suivis choisis par leurs pastilles (retour au
-	choix par défaut), domaine d'une catégorie changé par son menu (et rendu
+	choix par défaut), groupe d'une catégorie changé par le menu de sa ligne (et rendu
 	à celui de son nom), détail des dépenses d'un objectif du mois déplié,
 	enregistrement qui demande avant de remplacer un fichier existant ;
-	captures `build/captures-brume/budget-comptes.png`, `budget-domaines.png` et `objectifs-detail.png`.
+	captures `build/captures-brume/budget-comptes.png`, `budget-groupes.png` et `objectifs-detail.png`.
 */
 class BudgetScopeUiTest
 {
@@ -70,7 +70,7 @@ class BudgetScopeUiTest
 			val vSaving = workspace.value.data.accounts.first { it.type == AccountType.SAVINGS }	// livret
 			setBudget(Budget(listOf(
 				BudgetLine("1", BudgetSection.INCOME, "Salaire", 320_000),
-				BudgetLine("2", BudgetSection.EXPENSE, "Courses", 60_000, theme = ExpenseTheme.DAILY),
+				BudgetLine("2", BudgetSection.EXPENSE, "Courses", 60_000, theme = ExpenseTheme.LIVING),
 				BudgetLine("3", BudgetSection.EXPENSE, "Sorties", 15_000, theme = ExpenseTheme.PLEASURE),
 				BudgetLine("4", BudgetSection.INVESTMENT, "Livret", 30_000, accountId = vSaving.id)
 			)))
@@ -126,17 +126,17 @@ class BudgetScopeUiTest
 		fCompose.onNodeWithText("Par défaut").performClick()
 		fCompose.waitForIdle()
 		assertEquals(emptyList<String>(), vApp.budget.value.accounts)
-		fCompose.onNodeWithContentDescription("Domaine de ${vCategory.name} : ${themeOfCategory(vCategory.name).label}").performScrollTo().performClick()
+		fCompose.onNodeWithContentDescription("Groupe de ${vCategory.name}").performScrollTo().performClick()
 		fCompose.waitForIdle()
 		fCompose.onNode(hasText("Plaisirs") and hasAnyAncestor(isPopup())).performClick()
 		fCompose.waitForIdle()
 		assertEquals(ExpenseTheme.PLEASURE, vApp.budget.value.domains[vCategory.id])
-		assertEquals(ExpenseTheme.PLEASURE, vApp.currentFile().budgetDomains.single().theme.let { ExpenseTheme.valueOf(it) })
+		assertEquals(ExpenseTheme.PLEASURE, vApp.currentFile().budgetDomains.single().theme.let { fr.maubin.patrimoineplus.ui.budget.expenseThemeOf(it) })
 		assertEquals(4, vApp.budget.value.lines.size)											// lignes gardées
 		capture(vApp, "budget-comptes")
-		fCompose.onNodeWithText("Domaines des catégories").performScrollTo()
+		fCompose.onNodeWithContentDescription("Groupe de ${vCategory.name}").performScrollTo()
 		fCompose.waitForIdle()
-		shot("budget-domaines")
+		shot("budget-groupes")
 		vApp.setBudgetDomain(vCategory.id, null)
 		assertTrue(vApp.budget.value.domains.isEmpty())
 	}
@@ -156,7 +156,7 @@ class BudgetScopeUiTest
 		fCompose.waitForIdle()
 		fCompose.onAllNodesWithText("Détail par catégorie", substring = true).onFirst().performScrollTo().performClick()
 		fCompose.waitForIdle()
-		val vName = vApp.workspace.value.data.categories.first { it.kind == CategoryKind.EXPENSE && themeOfCategory(it.name) == ExpenseTheme.DAILY && fCompose.onAllNodesWithText(it.name).fetchSemanticsNodes().isNotEmpty() }.name	// catégorie affichée
+		val vName = vApp.workspace.value.data.categories.first { it.kind == CategoryKind.EXPENSE && themeOfCategory(it.name) == ExpenseTheme.LIVING && fCompose.onAllNodesWithText(it.name).fetchSemanticsNodes().isNotEmpty() }.name	// catégorie affichée
 		fCompose.onAllNodes(hasText(vName) and hasClickAction()).onFirst().performScrollTo()
 		fCompose.waitForIdle()
 		shot("objectifs-detail")

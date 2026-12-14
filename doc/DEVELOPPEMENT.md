@@ -390,14 +390,13 @@ Détail complet : [`doc/SPEC.md` § 2](SPEC.md#2-modèle-de-données).
   **rangée par sections** (`ui/planning/RecurrenceSections.kt`), dans cet
   ordre : Logement, Abonnements, Assurances, Virements, Autres (sections
   vides masquées), puis par libellé. Rangement automatique : virement →
-  Virements ; catégorie ou libellé « Assurance… » → Assurances ; catégorie
-  du domaine Logement du budget ou libellé « Loyer… » → Logement ; domaine
-  Abonnements ou libellé « Abonnement… » → Abonnements ; sinon Autres. Le
+  Virements ; catégorie ou libellé « Assurance… » ou « Mutuelle… » →
+  Assurances ; catégorie « Logement… » ou libellé « Loyer… » → Logement ;
+  catégorie ou libellé « Abonnement… » → Abonnements ; sinon Autres. Le
   choix **« Section »** de la saisie (« Automatique : … » par défaut) range
   une récurrence ailleurs ; gardé dans le fichier d'échange (format 11,
   colonne Section de l'onglet Récurrences, vide = automatique) et dans la
-  base du téléphone (version 10). Le téléphone lit les domaines du budget
-  dans le budget du PC qu'il garde.
+  base du téléphone (version 10).
 - **Crédits** : un compte Crédit créé avec son tableau d'amortissement
   (montant, taux nominal, durée, première mensualité, assurance mensuelle,
   compte payeur, catégorie des intérêts, « Crédit » créée si besoin) ;
@@ -426,7 +425,8 @@ Détail complet : [`doc/SPEC.md` § 2](SPEC.md#2-modèle-de-données).
   bien déjà possédé. Page du compte : capital
   restant dû, mensualité, intérêts restants, bien financé, tableau
   d'amortissement (PC) ou prochaines mensualités (téléphone). Dans le
-  budget, le thème Crédit compte le capital remboursé et les intérêts.
+  budget, le groupe Charges fixes compte le capital remboursé (ligne
+  « Capital remboursé ») et les intérêts (catégorie du crédit).
 - **Opérations à jambes** : dépense ou revenu (1 jambe), virement (2 jambes de
   somme nulle), ordre de bourse (1 jambe + 1 ordre), solde initial, **achat
   d'un bien** (jambe du compte de biens, et du compte payeur s'il a été payé
@@ -673,24 +673,37 @@ bord** de pilotage plutôt qu'une suite d'écrans.
   restant dus à l'horizon affichés). Une estimation, sans impôts ni
   inflation.
 - **Budget** (pilule) : page de **planification** d'un mois type
-  (le suivi se fait dans Objectifs), en lignes libres d'entrées, de
-  dépenses et d'investissements (nom et montant) ; une dépense porte l'un
-  des six **thèmes** Vie quotidienne, Plaisirs, Abonnements, Transports,
-  Logement, Crédit (affichés sur deux colonnes de trois), qui la regroupe
-  dans le schéma et dans les objectifs du mois. Le réel d'un thème (ou
-  **domaine**) vient des catégories qui lui appartiennent : par défaut
-  d'après leur nom (Crédit : « Crédit », « Prêt », « Emprunt » ; Plaisirs :
-  « Plaisirs », « Loisirs », « Sorties » ; toutes les autres catégories de
-  dépense : Vie quotidienne), ou au choix, tuile **« Domaines des
-  catégories »** en bas de la page (menu par catégorie, « choisi » quand il
-  diffère du nom, « D'après son nom » pour revenir ; `Budget.domains`).
+  (le suivi se fait dans Objectifs) : entrées et investissements en lignes
+  libres (nom et montant), **dépenses par catégorie** : une ligne par
+  catégorie de dépense, son montant prévu chaque mois (le même nom que
+  dans le suivi : budget et objectifs ne peuvent plus diverger). Les
+  dépenses sont rangées dans **cinq groupes**, les mêmes partout (budget,
+  objectifs du mois, cashflow, assistant ; `ExpenseTheme`) : **Charges
+  fixes** (logement, assurances, abonnements, impôts, crédits, dont la
+  ligne « Capital remboursé »), **Vie courante** (alimentation, transports,
+  santé), **Plaisirs** (restaurants, sorties, loisirs, shopping), **Projets
+  et occasions** (vacances, cadeaux), **Imprévus / Divers** (le reste, à
+  garder petit) ; les **investissements** forment le sixième groupe (leur
+  tuile, l'objectif « Investissements »). Le groupe d'une catégorie est tiré
+  de son nom (mots-clés, `themeOfCategory` ; nom inconnu : Imprévus /
+  Divers) ou choisi par le menu de sa ligne (« choisi », « D'après son
+  nom » pour revenir ; `Budget.domains`). Les anciennes dépenses libres
+  sont reprises : celles qui portent le nom d'une catégorie (singulier ou
+  pluriel) deviennent son montant (`normalized`, ligne « cat:<catégorie> »),
+  les autres restent « à rattacher » (menu « Rattacher », ou « × ») ; les
+  anciens thèmes sont relus dans leur groupe (Vie quotidienne et Transports
+  → Vie courante ; Logement, Abonnements et Crédit → Charges fixes).
+  « Ajouter les catégories conseillées » crée celles qui manquent
+  (Assurances, Restaurants, Vacances…), catalogue des nouveaux
+  utilisateurs mis à jour.
   Tuile **« Comptes suivis »** : le réel du budget et des objectifs du mois
   vient de ces comptes, **comptés en entier quelle que soit la vue** ; par
   défaut les comptes courants joints (au moins deux propriétaires), sinon
   tous les comptes ; pastilles à cocher, « Par défaut » pour revenir
-  (`Budget.accounts`, `budgetScope`). Domaines et comptes suivis sont rangés
-  dans le fichier d'échange (format 10, onglets « Domaines du budget » et
-  « Comptes du budget ») ;
+  (`Budget.accounts`, `budgetScope`). Groupes choisis et comptes suivis
+  sont rangés dans le fichier d'échange (onglets « Groupes des
+  catégories », ex-« Domaines du budget » du format 10, et « Comptes du
+  budget ») ;
   **diagramme de cashflow (Sankey)** du budget sur
   quatre colonnes : entrées → budget → investissements (en haut) puis
   thèmes de dépenses (du plus fort au plus faible), puis reste →
@@ -719,12 +732,13 @@ bord** de pilotage plutôt qu'une suite d'écrans.
   (matelas de sécurité de trois mois de dépenses, remplir le PEA, apport pour
   un achat immobilier…). **Objectifs du mois** : **tirés tout seuls du
   budget**, un mois type global (plus rien à « fixer ») : une dépense
-  maximale par domaine prévu et une épargne minimale égale aux
-  investissements prévus ; suivis sur les opérations des comptes suivis par
-  le budget, comptés en entier (dépenses du domaine, mis de côté depuis les
+  maximale par groupe prévu et un objectif « Investissements » (au moins
+  les investissements prévus) ; suivis sur les opérations des comptes suivis par
+  le budget, comptés en entier (dépenses du groupe, mis de côté depuis les
   comptes courants suivis), états En cours, Tenu, Dépassé, Atteint, Manqué ;
-  **détail par catégorie** à déplier sous chaque objectif de dépense (capital
-  remboursé en ligne à part pour le domaine Crédit), un clic sur une
+  **détail par catégorie** à déplier sous chaque objectif de dépense, dépensé
+  sur prévu (rouge au-delà ; capital remboursé et lignes à rattacher à
+  part), un clic sur une
   catégorie ouvrant ses opérations du mois dans la Recherche ; navigation
   par mois et **historique** des mois écoulés (réussis sur fixés). Le mois en
   cours suit le budget : à chaque modification, à l'ouverture et au

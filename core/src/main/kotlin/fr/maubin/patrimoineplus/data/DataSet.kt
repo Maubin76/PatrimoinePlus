@@ -26,7 +26,8 @@ import fr.maubin.patrimoineplus.ui.goals.Goals
 import fr.maubin.patrimoineplus.data.backup.HistoryDto
 import fr.maubin.patrimoineplus.data.backup.DeviceLinkDto
 import fr.maubin.patrimoineplus.domain.calc.inDisplayOrder
-import fr.maubin.patrimoineplus.domain.calc.sortedByName
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
+import fr.maubin.patrimoineplus.ui.budget.normalized
 
 /*
 	Toutes les données de l'appli, en modèles du domaine : ce que lisent les
@@ -109,4 +110,4 @@ fun BackupFile.toDataSet(): DataSet =
 		goals        = goalsByScope(),
 		history      = history,
 		devices      = devices
-	).withProfiles()
+	).withProfiles().let { inData -> inData.copy(budget = inData.budget.normalized(inData.categories)) }	// anciennes dépenses libres rattachées à leur catégorie

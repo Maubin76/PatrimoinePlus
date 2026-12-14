@@ -24,7 +24,8 @@ import fr.maubin.patrimoineplus.domain.model.Posting
 import fr.maubin.patrimoineplus.domain.calc.amortization
 import fr.maubin.patrimoineplus.ui.budget.ExpenseTheme
 import fr.maubin.patrimoineplus.ui.budget.themeOfCategory
-import java.time.YearMonth
+import java.time.YearMonth
+import fr.maubin.patrimoineplus.ui.budget.isLoanCategory
 
 
 const val kNewAsset = "__nouvel_actif__"										// choix « Nouvel actif… » dans la liste des actifs
@@ -276,7 +277,7 @@ fun suggestLoanPayment(
 	val vPart = vLoan?.let { inLoan -> amortization(inLoan).firstOrNull { YearMonth.from(it.date) == YearMonth.from(inForm.date) } }	// mensualité du mois
 	val vCategory = vLoan?.categoryId?.takeIf { inId -> inData.categories.any { it.id == inId } }
 		?: inForm.categoryId
-		?: inData.categories.firstOrNull { it.kind == CategoryKind.EXPENSE && themeOfCategory(it.name) == ExpenseTheme.CREDIT }?.id	// catégorie des intérêts
+		?: inData.categories.firstOrNull { it.kind == CategoryKind.EXPENSE && isLoanCategory(it.name) }?.id	// catégorie des intérêts
 	return if (vPart == null) inForm.copy(categoryId = vCategory)
 		else inForm.copy(categoryId = vCategory, amount = editableEuros(vPart.total), capital = editableEuros(vPart.capital))
 }

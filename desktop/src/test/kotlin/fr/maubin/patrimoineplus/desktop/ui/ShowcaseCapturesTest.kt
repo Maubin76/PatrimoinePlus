@@ -63,12 +63,12 @@ class ShowcaseCapturesTest
 		val vCat  = { inName: String -> vData.categories.single { it.name == inName }.id }	// catégorie par nom
 		vApp.setBudget(Budget(listOf(
 			BudgetLine("1", BudgetSection.INCOME, "Salaire", 320_000, categoryId = vCat("Salaire")),
-			BudgetLine("2", BudgetSection.EXPENSE, "Loyer", 95_000, theme = ExpenseTheme.HOUSING),
-			BudgetLine("3", BudgetSection.EXPENSE, "Courses", 45_000, theme = ExpenseTheme.DAILY),
-			BudgetLine("4", BudgetSection.EXPENSE, "Transport", 12_000, theme = ExpenseTheme.TRANSPORT),
+			BudgetLine("2", BudgetSection.EXPENSE, "Loyer", 95_000, theme = ExpenseTheme.FIXED),
+			BudgetLine("3", BudgetSection.EXPENSE, "Courses", 45_000, theme = ExpenseTheme.LIVING),
+			BudgetLine("4", BudgetSection.EXPENSE, "Transport", 12_000, theme = ExpenseTheme.LIVING),
 			BudgetLine("5", BudgetSection.EXPENSE, "Sorties", 15_000, theme = ExpenseTheme.PLEASURE),
-			BudgetLine("9", BudgetSection.EXPENSE, "Abonnements", 6_000, theme = ExpenseTheme.SUBSCRIPTIONS),
-			BudgetLine("8", BudgetSection.EXPENSE, "Crédit auto", 20_000, theme = ExpenseTheme.CREDIT),
+			BudgetLine("9", BudgetSection.EXPENSE, "Abonnements", 6_000, theme = ExpenseTheme.FIXED),
+			BudgetLine("8", BudgetSection.EXPENSE, "Crédit auto", 20_000, theme = ExpenseTheme.FIXED),
 			BudgetLine("6", BudgetSection.INVESTMENT, "Livret A", 50_000, accountId = vData.accounts.first { it.name == "Livret A" }.id),
 			BudgetLine("7", BudgetSection.INVESTMENT, "PEA", 40_000, accountId = vData.accounts.first { it.name == "PEA" }.id)
 		)))

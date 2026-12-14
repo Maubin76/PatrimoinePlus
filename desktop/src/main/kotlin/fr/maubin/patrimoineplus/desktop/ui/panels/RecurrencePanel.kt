@@ -107,7 +107,7 @@ fun RecurrencePanel(
 		DateField(vForm.start, { inDate -> vBadDay = inDate == null; inDate?.let { vForm = vForm.copy(start = it) } }, "Première échéance")
 		FormField(vEndText, { vEndText = it }, "Fin (facultatif)", vErrors.end, inSupport = "JJ/MM/AAAA ; vide : sans fin")
 		FormField(vForm.notes, { vForm = vForm.copy(notes = it) }, "Notes (facultatif)")
-		val vAuto = autoSection(vForm, vData.categories, inController.budget.value.domains)	// section automatique
+		val vAuto = autoSection(vForm, vData.categories)	// section automatique
 		Picker(
 			"Section",
 			listOf("" to "Automatique : ${vAuto.label}") + RecurrenceSection.entries.map { it.name to it.label },

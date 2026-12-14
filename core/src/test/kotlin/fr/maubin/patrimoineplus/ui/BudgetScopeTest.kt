@@ -74,7 +74,7 @@ class BudgetScopeTest
 		emptyList(), emptyList()
 	)																					// opérations
 	private val kBudget  = Budget(listOf(
-		BudgetLine("1", BudgetSection.EXPENSE, "Courses", eur(400.0), theme = ExpenseTheme.DAILY),
+		BudgetLine("1", BudgetSection.EXPENSE, "Courses", eur(400.0), theme = ExpenseTheme.LIVING),
 		BudgetLine("2", BudgetSection.EXPENSE, "Sorties", eur(100.0), theme = ExpenseTheme.PLEASURE),
 		BudgetLine("3", BudgetSection.INVESTMENT, "Livret A", eur(150.0), accountId = kLivret.id)
 	))																					// budget prévisionnel
@@ -93,8 +93,8 @@ class BudgetScopeTest
 	}
 
 	/*
-		Domaines : tirés du nom par défaut (Restaurants → Vie quotidienne) ;
-		choisis, ils rangent la catégorie ailleurs (Restaurants → Plaisirs) ;
+		Groupes : tirés du nom par défaut (Restaurants → Plaisirs) ; choisis,
+		ils rangent la catégorie ailleurs (Restaurants → Imprévus / Divers) ;
 		seules les dépenses des comptes suivis comptent, en entier ; détail
 		par catégorie, du plus fort au plus faible.
 	*/
@@ -102,12 +102,12 @@ class BudgetScopeTest
 	fun domainsAndDetails()
 	{
 		val vMonth  = YearMonth.of(2026, 10)													// mois
-		assertEquals(mapOf(ExpenseTheme.DAILY to eur(380.0)), themeSpending(kData, vMonth, kBudget))
-		val vChosen = kBudget.copy(domains = mapOf(kOuting.id to ExpenseTheme.PLEASURE))		// Restaurants → Plaisirs
-		assertEquals(ExpenseTheme.PLEASURE, vChosen.themeOf(kOuting.id, kOuting.name))
-		assertEquals(mapOf(ExpenseTheme.DAILY to eur(300.0), ExpenseTheme.PLEASURE to eur(80.0)), themeSpending(kData, vMonth, vChosen))
+		assertEquals(mapOf(ExpenseTheme.LIVING to eur(300.0), ExpenseTheme.PLEASURE to eur(80.0)), themeSpending(kData, vMonth, kBudget).filterValues { it != 0L })
+		val vChosen = kBudget.copy(domains = mapOf(kOuting.id to ExpenseTheme.MISC))			// Restaurants → Imprévus / Divers
+		assertEquals(ExpenseTheme.MISC, vChosen.themeOf(kOuting.id, kOuting.name))
+		assertEquals(mapOf(ExpenseTheme.LIVING to eur(300.0), ExpenseTheme.MISC to eur(80.0)), themeSpending(kData, vMonth, vChosen).filterValues { it != 0L })
 		val vAll    = kBudget.copy(accounts = listOf(kJoint.id, kMine.id))						// deux comptes suivis
-		assertEquals(listOf("Alimentation" to eur(800.0), "Restaurants" to eur(80.0)), themeDetails(kData, vMonth, vAll).getValue(ExpenseTheme.DAILY).map { it.name to it.amount })
+		assertEquals(listOf("Alimentation" to eur(800.0)), themeDetails(kData, vMonth, vAll).getValue(ExpenseTheme.LIVING).filter { it.categoryId != null }.map { it.name to it.amount })
 		assertEquals(eur(380.0), compareBudget(kBudget, kData, vMonth).actualTotal(BudgetSection.EXPENSE))
 	}
 
@@ -124,7 +124,7 @@ class BudgetScopeTest
 		assertEquals("2026-10-01", vPlan.confirmed)
 		val vViews  = evaluateMonth(vPlan, kData, vBudget, kToday)								// objectifs évalués
 		assertEquals(listOf(eur(300.0), eur(80.0), eur(200.0)), vViews.map { it.actual })
-		assertEquals(listOf("Alimentation"), vViews.first().details.map { it.name })
+		assertEquals(listOf("Alimentation", "Courses"), vViews.first().details.map { it.name })	// la ligne libre « Courses » reste à rattacher (prévu seulement)
 		assertTrue(vViews.single { it.goal.kind == MonthGoalKind.SAVING }.details.isEmpty())
 		assertEquals(eur(300.0), monthSaved(kData, YearMonth.of(2026, 10)))
 		assertNull(currentMonthPlan(Budget(), kData, kToday))
@@ -160,7 +160,7 @@ class BudgetScopeTest
 		val vRead   = readBackupXlsx(ByteArrayInputStream(vOut.toByteArray()))					// classeur relu
 		assertTrue(vRead is BackupRead.Valid)
 		assertEquals(vSet.budgetOf(), (vRead as BackupRead.Valid).file.budgetOf())
-		val vOther  = vDemo.withBudget(Budget(domains = mapOf(vDemo.categories.last { it.kind == CategoryKind.EXPENSE.name }.id to ExpenseTheme.HOUSING)))	// autre appareil
+		val vOther  = vDemo.withBudget(Budget(domains = mapOf(vDemo.categories.last { it.kind == CategoryKind.EXPENSE.name }.id to ExpenseTheme.FIXED)))	// autre appareil
 		val vMerged = mergeBackups(vDemo, vSet, vOther)												// fusion
 		assertTrue(vMerged.conflicts.isEmpty())
 		assertEquals(2, vMerged.file.budgetOf().domains.size)

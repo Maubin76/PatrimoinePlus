@@ -100,7 +100,9 @@ import java.nio.file.StandardCopyOption
 import fr.maubin.patrimoineplus.desktop.data.NavPosition
 import fr.maubin.patrimoineplus.ui.budget.BudgetLine
 import fr.maubin.patrimoineplus.ui.budget.ExpenseTheme
-import fr.maubin.patrimoineplus.ui.budget.themeOfCategory
+import fr.maubin.patrimoineplus.ui.budget.themeOfCategory
+import fr.maubin.patrimoineplus.ui.budget.normalized
+import fr.maubin.patrimoineplus.ui.budget.missingSuggestions
 
 private const val kDayCheckMillis = 60_000L										// contrôle du changement de jour
 
@@ -1540,6 +1542,45 @@ class DesktopController(
 		val vBudget  = budget.value																	// budget
 		val vDomains = if (inTheme == null || inTheme == themeOfCategory(vName)) vBudget.domains - inCategoryId else vBudget.domains + (inCategoryId to inTheme)	// domaines choisis
 		setBudget(vBudget.copy(domains = vDomains))
+	}
+
+	/*
+		Fixe le montant prévu chaque mois pour une catégorie de dépense (ou le
+		capital des crédits, kCapitalCategory) ; 0 retire la ligne.
+		inCategoryId : catégorie
+		inName       : nom affiché
+		inAmount     : montant mensuel prévu, en centimes
+	*/
+	fun setPlanned(
+		inCategoryId : String,
+		inName       : String,
+		inAmount     : Long
+	) = setBudget(budget.value.withPlanned(inCategoryId, inName, inAmount))
+
+	/*
+		Rattache une ancienne dépense libre du budget à une catégorie : son
+		montant s'ajoute au montant prévu de la catégorie.
+		inLineId     : ligne libre
+		inCategoryId : catégorie de dépense
+	*/
+	fun attachBudgetLine(
+		inLineId     : String,
+		inCategoryId : String
+	)
+	{
+		val vBudget = budget.value																// budget
+		setBudget(vBudget.copy(lines = vBudget.lines.map { if (it.id == inLineId) it.copy(categoryId = inCategoryId, theme = null) else it }).normalized(workspace.value.data.categories))
+	}
+
+	/*
+		Crée les catégories de dépense conseillées qui manquent (Assurances,
+		Restaurants, Vacances…), chacune rangée dans son groupe d'après son nom.
+	*/
+	fun addSuggestedCategories()
+	{
+		missingSuggestions(workspace.value.data.categories.filter { it.kind == CategoryKind.EXPENSE }.map { it.name }).forEach { inSuggested ->
+			edit { editor.createCategory(it, inSuggested.name, inSuggested.icon, CategoryKind.EXPENSE) }
+		}
 	}
 
 	/*

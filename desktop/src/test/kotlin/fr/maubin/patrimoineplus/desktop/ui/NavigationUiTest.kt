@@ -194,8 +194,8 @@ class NavigationUiTest
 		val vMonth = java.time.YearMonth.from(vApp.today())									// mois en cours
 		vApp.setBudget(fr.maubin.patrimoineplus.ui.budget.Budget(listOf(
 			fr.maubin.patrimoineplus.ui.budget.BudgetLine("1", fr.maubin.patrimoineplus.ui.budget.BudgetSection.INCOME, "Salaire", 320_000),
-			fr.maubin.patrimoineplus.ui.budget.BudgetLine("2", fr.maubin.patrimoineplus.ui.budget.BudgetSection.EXPENSE, "Courses", 60_000, theme = fr.maubin.patrimoineplus.ui.budget.ExpenseTheme.DAILY),
-			fr.maubin.patrimoineplus.ui.budget.BudgetLine("3", fr.maubin.patrimoineplus.ui.budget.BudgetSection.EXPENSE, "Transports", 10_000, theme = fr.maubin.patrimoineplus.ui.budget.ExpenseTheme.TRANSPORT),
+			fr.maubin.patrimoineplus.ui.budget.BudgetLine("2", fr.maubin.patrimoineplus.ui.budget.BudgetSection.EXPENSE, "Courses", 60_000, theme = fr.maubin.patrimoineplus.ui.budget.ExpenseTheme.LIVING),
+			fr.maubin.patrimoineplus.ui.budget.BudgetLine("3", fr.maubin.patrimoineplus.ui.budget.BudgetSection.EXPENSE, "Transports", 10_000, theme = fr.maubin.patrimoineplus.ui.budget.ExpenseTheme.LIVING),
 			fr.maubin.patrimoineplus.ui.budget.BudgetLine("4", fr.maubin.patrimoineplus.ui.budget.BudgetSection.INVESTMENT, "Livret A", 30_000, accountId = vData.accounts.first { it.name == "Livret A" }.id)
 		)))
 		val vPrevious = fr.maubin.patrimoineplus.ui.goals.planMonth(vApp.budget.value, vData, vMonth.minusMonths(1))	// mois précédent, figé
@@ -203,7 +203,7 @@ class NavigationUiTest
 			fr.maubin.patrimoineplus.data.backup.MonthGoalDto(fr.maubin.patrimoineplus.domain.calc.kFamilyView, vPrevious.month, vPrevious.confirmed, inGoal.id, inGoal.kind.name, inGoal.target, inGoal.theme?.name)
 		})) }
 		val vPlan  = vApp.currentFile().familyMonthPlans().single { it.month == vMonth.toString() }	// objectifs du mois tirés tout seuls du budget
-		assertEquals(listOf("Vie quotidienne", "Transports", "Épargne du mois"), vPlan.goals.map { it.label })
+		assertEquals(listOf("Vie courante", "Investissements"), vPlan.goals.map { it.label })		// courses et transports dans le même groupe
 		vApp.show(Screen.BUDGET)
 		fCompose.setContent { App(vApp) { null } }
 		fCompose.waitForIdle()
@@ -216,9 +216,9 @@ class NavigationUiTest
 		fCompose.onNodeWithText("Objectifs du mois").assertExists()
 		fCompose.onNodeWithText("Historique").performScrollTo().assertExists()
 		capture(vApp, "26-objectifs")
-		vApp.setBudgetLines(vApp.budget.value.lines.map { if (it.id == "3") it.copy(amount = 20_000) else it })	// budget changé en cours de mois
-		assertEquals(20_000L, vApp.currentFile().familyMonthPlans().single { it.month == vMonth.toString() }.goals.single { it.theme == fr.maubin.patrimoineplus.ui.budget.ExpenseTheme.TRANSPORT }.target)
-		assertEquals(10_000L, vApp.currentFile().familyMonthPlans().single { it.month == vPrevious.month }.goals.single { it.theme == fr.maubin.patrimoineplus.ui.budget.ExpenseTheme.TRANSPORT }.target)	// mois passé figé
+		vApp.setBudgetLines(vApp.budget.value.lines.map { if (it.id == "2") it.copy(amount = 70_000) else it })	// budget changé en cours de mois
+		assertEquals(80_000L, vApp.currentFile().familyMonthPlans().single { it.month == vMonth.toString() }.goals.single { it.theme == fr.maubin.patrimoineplus.ui.budget.ExpenseTheme.LIVING }.target)
+		assertEquals(70_000L, vApp.currentFile().familyMonthPlans().single { it.month == vPrevious.month }.goals.single { it.theme == fr.maubin.patrimoineplus.ui.budget.ExpenseTheme.LIVING }.target)	// mois passé figé
 		vApp.setGoals(vApp.goals.value.copy(goals = listOf(fr.maubin.patrimoineplus.ui.goals.Goal("g", fr.maubin.patrimoineplus.ui.goals.GoalKind.WEALTH, "Patrimoine", target = 10_000_000))))
 		assertEquals(2, vApp.currentFile().monthGoals.map { it.month }.distinct().size)					// rangé dans les données (fichier d'échange)
 	}
