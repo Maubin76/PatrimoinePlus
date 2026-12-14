@@ -34,11 +34,14 @@ import fr.maubin.patrimoineplus.ui.icons.CategoryIcons
 import fr.maubin.patrimoineplus.domain.model.CategoryKind
 import fr.maubin.patrimoineplus.ui.components.glassWell
 import fr.maubin.patrimoineplus.ui.components.GhostButton
-import fr.maubin.patrimoineplus.ui.components.LemonPillButton
+import fr.maubin.patrimoineplus.ui.components.LemonPillButton
+import fr.maubin.patrimoineplus.ui.budget.ExpenseTheme
+import fr.maubin.patrimoineplus.ui.budget.themeOfCategory
 
 /*
 	Création ou modification d'une catégorie : nom, nature (à la création),
-	icône ; suppression, avec réaffectation des opérations à une catégorie de
+	groupe du budget (dépense existante ; « D'après son nom » pour revenir au
+	groupe tiré du nom), icône ; suppression, avec réaffectation des opérations à une catégorie de
 	même nature si elle est utilisée.
 	inController : contrôleur
 	inId         : catégorie modifiée ; null pour en créer une
@@ -57,6 +60,10 @@ fun CategoryPanel(
 	var vName     by remember(inId) { mutableStateOf(vCategory?.name.orEmpty()) }	// nom saisi
 	var vKind     by remember(inId) { mutableStateOf(vCategory?.kind ?: inKind) }	// nature
 	var vIcon     by remember(inId) { mutableStateOf(vCategory?.icon ?: "dots") }	// icône
+	val vBudget   by inController.budget.collectAsState()					// budget (groupes choisis)
+	val vChosen   = inId?.let { vBudget.domains[it] }								// groupe choisi ; null : tiré du nom
+	var vGroup    by remember(inId) { mutableStateOf(vChosen) }					// groupe saisi ; null : tiré du nom
+	val vGrouped  = vCategory != null && vCategory.kind == CategoryKind.EXPENSE		// dépense existante : groupe modifiable
 	var vError    by remember(inId) { mutableStateOf<String?>(null) }			// erreur affichée
 	var vDelete   by remember(inId) { mutableStateOf(false) }					// suppression demandée
 	var vTarget   by remember(inId) { mutableStateOf<String?>(null) }			// catégorie de remplacement
@@ -74,7 +81,11 @@ fun CategoryPanel(
 		}																			// résultat
 		when (vResult)
 		{
-			is EditResult.Done    -> inController.closePanel()
+			is EditResult.Done    ->
+			{
+				if (vGrouped && vGroup != vChosen) inController.setBudgetDomain(vCategory!!.id, vGroup)
+				inController.closePanel()
+			}
 			is EditResult.Refused -> vError = vResult.messages.joinToString(" ")
 		}
 	}
@@ -82,7 +93,7 @@ fun CategoryPanel(
 	SidePanel(
 		inTitle   = if (vCategory == null) "Nouvelle catégorie" else "Modifier la catégorie",
 		inOnClose = inController::closePanel,
-		inDirty   = vName != vCategory?.name.orEmpty() || vKind != (vCategory?.kind ?: inKind) || vIcon != (vCategory?.icon ?: "dots"),
+		inDirty   = vName != vCategory?.name.orEmpty() || vKind != (vCategory?.kind ?: inKind) || vIcon != (vCategory?.icon ?: "dots") || vGroup != vChosen,
 		inOnEnter = ::save,
 		inActions = {
 			if (vCategory != null) GhostButton(onClick = { vDelete = true }) { Text("Supprimer") }
@@ -92,6 +103,15 @@ fun CategoryPanel(
 		FormError(vError)
 		FormField(vName, { vName = it }, "Nom")
 		Choice(listOf(CategoryKind.EXPENSE to "Dépense", CategoryKind.INCOME to "Revenu"), vKind, { vKind = it }, inEnabled = vCategory == null)
+		if (vGrouped)
+		{
+			Picker(
+				inLabel    = "Groupe du budget",
+				inOptions  = listOf<Pair<ExpenseTheme?, String>>(null to "D’après son nom (${themeOfCategory(vName).label})") + ExpenseTheme.entries.map { it to it.label },
+				inSelected = vGroup,
+				inOnSelect = { vGroup = it }
+			)
+		}
 		Text("Icône", style = MaterialTheme.typography.titleSmall)
 		FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
 			CategoryIcons.keys.forEach { inKey ->

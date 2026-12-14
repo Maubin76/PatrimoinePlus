@@ -1,11 +1,11 @@
 # Tests
 
-Tous les tests tournent sur la JVM, sans émulateur (431 tests au total) :
+Tous les tests tournent sur la JVM, sans émulateur (434 tests au total) :
 
 ```sh
 ./gradlew :core:test                    # module commun : 221 tests, Kotlin pur (core/src/test)
 ./gradlew :app:testDebugUnitTest        # appli Android : 87 tests, Robolectric (app/src/test)
-./gradlew :desktop:test                 # appli PC : 123 tests (desktop/src/test)
+./gradlew :desktop:test                 # appli PC : 126 tests (desktop/src/test)
 ./gradlew :app:recordRoborazziDebug     # régénère les captures d'écran
 ```
 
@@ -107,6 +107,7 @@ communes (fausse source de cours, réponses Yahoo enregistrées) sont dans
 | `ScreenshotTest.appIcons` | `:app` icône | icône adaptative, icône à thème teintée, logo de l'écran de démarrage en clair et en sombre (`icone-*.png`, `demarrage-*.png`) |
 | `UpdateViewModelTest` (5), `ScreenshotTest.updateDialog` | `:app` mises à jour | fenêtre au lancement, APK vérifié confié à l'installeur ; rien si coupé, en debug ou version ignorée ; sans autorisation : écran d'Android, « Installer », reprise au retour ; échec de l'installeur affiché (signature différente) ; « Vérifier maintenant » ; captures `mise-a-jour*.png` |
 | `RecurringUiTest` (3) | `:desktop` récurrences et crédits (sans écran) | écran Récurrences et page du crédit auto (captures `20-*.png`) ; récurrence créée par le panneau (rien avant sa première échéance) ; récurrence commencée dans le passé : échéances créées dès l'enregistrement, une seule fois ; **« Répéter »** à la saisie d'une opération (récurrence qui part de la date de l'opération, déjà créée) ; **crédit créé par le panneau du compte** (34 mensualités passées, capital restant dû, bien financé choisi) ; **mensualité saisie en mode « Crédit »** depuis la page du crédit (mensualité du mois proposée, une seule opération) ; prêt immobilier de la démo : bien financé et valeur nette sur la page du crédit et celle de la résidence, lien retiré ; captures `21-*.png` (tableau de bord net, panneau de mensualité, prêt, résidence) |
+| `CategoryGroupsUiTest` (3) | `:desktop` Réglages › Catégories | une boîte par groupe du budget (et les revenus), chaque catégorie de dépense dans celle de son groupe ; tuile « Shopping » glissée dans une autre boîte → groupe choisi dans le budget, tuile dans la nouvelle boîte ; groupe choisi dans le panneau de la catégorie (« Plaisirs »), puis « D'après son nom » qui retire le choix ; capture `build/captures-brume/categories-groupes.png` |
 | `BudgetScopeUiTest` (3) | `:desktop` Budget, Objectifs, enregistrement | pastille d'un compte : suivi enregistré, « Par défaut » y revient ; menu de domaine d'une catégorie : choisi, gardé dans le fichier, lignes du budget intactes, rendu à son nom ; objectifs du mois sans rien valider, détail par catégorie déplié, une catégorie ouvre la Recherche ; « Enregistrer sous » : extension ajoutée, fichier existant remplacé seulement après confirmation, nouveau fichier sans question ; captures `budget-comptes.png`, `budget-domaines.png`, `objectifs-detail.png` |
 | `BudgetUiTest` (1) | `:desktop` écran Budget (sans écran) | page de planification : schéma du budget (regroupé par thème), lignes nom et montant sans en-têtes, réel ni écart, les six thèmes de dépenses affichés avec leur « + » (deux colonnes de trois), ligne ajoutée au thème Abonnements et remplie par l'interface, **budget relu au lancement suivant** ; captures `17-budget.png` (clair) et `17-budget-sombre.png` |
 | `DateInputTest` (1) | `:core` `domain/format/DateInput` | dates saisies sur PC : « 5/3/2026 » et « 05/03/2026 » acceptées, 29/02 d'une année non bissextile, 31/04 et formats étrangers refusés |

@@ -162,7 +162,7 @@ enum class SettingsSection(
 	TOURS("Tutoriels", "Visites guidées de chaque page"),
 	ASSISTANT("Assistant", "Le compagnon qui résume le mois"),
 	UPDATES("Mises à jour", "Version installée et nouvelles versions"),
-	CATEGORIES("Catégories", "Catégories de dépense et de revenu")
+	CATEGORIES("Catégories", "Catégories de dépense et de revenu, rangées dans les groupes du budget")
 }
 
 /*

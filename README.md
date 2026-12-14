@@ -63,7 +63,7 @@ biens immobiliers, objets de collection et crédits, et calcule votre
 | **Biens** | Achat et vente de biens immobiliers ou d'objets de collection, plus-values | ✅ | ✅ |
 | **Bourse et livrets** | Positions, prix de revient, plus-values latentes et réalisées ; relevés et intérêts des livrets | ✅ | ✅ |
 | **Cours automatiques** | Cours des titres récupérés chaque jour par leur ISIN, historique compris | ✅ | ✅ |
-| **Catégories** | Personnalisables, avec icônes ; réaffectation des opérations à la suppression | ✅ | ✅ |
+| **Catégories** | Personnalisables, avec icônes ; réaffectation des opérations à la suppression ; sur le PC, rangées par glisser-déposer dans les groupes du budget | ✅ | ✅ |
 | **Profils et vue Famille** | Un profil par personne, comptes partagés avec la part de chacun, vue d'ensemble de la famille | ✅ | ✅ |
 | **Budget prévisionnel** | Mois type global : entrées, investissements et une ligne par catégorie de dépense, rangées en charges fixes, vie courante, plaisirs, projets et imprévus (les mêmes groupes que les objectifs) ; schéma de cashflow ; comptes suivis (le compte joint par défaut) | — | ✅ |
 | **Objectifs** | Objectifs chiffrés (épargne, patrimoine, taux d'épargne…) et objectifs du mois tirés tout seuls du budget, avec le détail des dépenses par catégorie | — | ✅ |

@@ -547,7 +547,19 @@ bord** de pilotage plutôt qu'une suite d'écrans.
   version…). Un clic ouvre la rubrique (`SettingsSection`, gardée dans
   `Navigation.section` ; `openSettings`) ; « Tous les réglages » (`back`) ou
   la pilule Réglages reviennent à la grille. Rubriques limitées à 920 dp de
-  large, sauf les catégories sur deux colonnes.
+  large, sauf les catégories.
+- **Réglages › Catégories** (`ui/screens/Categories.kt`) : les catégories de
+  dépense sont rangées dans les **groupes du budget**, une boîte par groupe
+  (Charges fixes, Vie courante, Plaisirs, Projets et occasions, Imprévus /
+  Divers), trois par rangée, une tuile par catégorie (icône, nom, nombre
+  d'opérations), par nom dans chaque boîte ; **glisser une tuile** dans une
+  autre boîte change son groupe (glisser-déposer fait maison :
+  `detectDragGestures`, boîte d'arrivée repérée par sa place à l'écran,
+  mise en avant au survol ; `setBudgetDomain`, comme le menu de la page
+  Budget ; revenir au groupe tiré du nom retire le choix). Un clic ouvre la
+  catégorie : nom, icône, et pour une dépense **« Groupe du budget »**
+  (« D'après son nom (…) » ou un groupe). Les revenus forment la sixième
+  boîte, dans leur ordre (flèches). Les groupes eux-mêmes sont fixes.
 - **Thèmes personnalisés** (Réglages › Apparence › Couleurs des données, PC et
   téléphone) : « Créer un thème », un nom et cinq couleurs en hexadécimal
   (#RRGGBB, ou #RGB), qui remplacent celles de la brume, une par rôle : principale (chiffre mis en
