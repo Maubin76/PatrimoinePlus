@@ -46,7 +46,8 @@ private val kSyncTime = DateTimeFormatter.ofPattern("dd/MM 'à' HH:mm")				// he
 
 /*
 	Réglages de la synchronisation Wi-Fi : état, appairage par QR code, PC
-	appairés, réseaux familiaux, synchronisation à la demande.
+	appairés (synchronisation automatique ou à la demande, PC par PC),
+	réseaux familiaux, synchronisation à la demande avec un PC ou tous.
 	inSyncer : synchronisation Wi-Fi du téléphone
 */
 @HiltViewModel
@@ -66,7 +67,7 @@ class WifiSyncViewModel @Inject constructor(
 	val message: StateFlow<String?> = fMessage
 
 	/*
-		Appaire avec le PC d'un QR code scanné, puis synchronise.
+		Appaire avec le PC d'un QR code scanné, puis synchronise avec lui.
 		inText : contenu du QR code
 	*/
 	fun pair(inText: String)
@@ -79,18 +80,30 @@ class WifiSyncViewModel @Inject constructor(
 		}
 		fMessage.value = "Appairage avec ${vOffer.pcName}…"
 		viewModelScope.launch {
-			fMessage.value = inSyncer.pair(vOffer)?.let { "Appairage impossible : $it" } ?: "${vOffer.pcName} est appairé."
-			inSyncer.sync()
+			val vError = inSyncer.pair(vOffer)											// raison d'un échec ; null si appairé
+			fMessage.value = vError?.let { "Appairage impossible : $it" } ?: "${vOffer.pcName} est appairé."
+			if (vError == null) inSyncer.syncNow(vOffer.pcId)
 		}
 	}
 
 	/*
-		Synchronise tout de suite.
+		Synchronise tout de suite avec un PC, ou avec tous.
+		inPcId : PC visé ; null pour tous les PC appairés
 	*/
-	fun syncNow()
+	fun syncNow(inPcId: String? = null)
 	{
-		viewModelScope.launch { inSyncer.sync() }
+		viewModelScope.launch { inSyncer.syncNow(inPcId) }
 	}
+
+	/*
+		Inclut un PC dans la synchronisation automatique, ou l'en retire.
+		inId : PC
+		inOn : vrai pour le joindre automatiquement
+	*/
+	fun setAuto(
+		inId : String,
+		inOn : Boolean
+	) = inSyncer.setAuto(inId, inOn)
 
 	/*
 		Retire un PC appairé.
@@ -164,19 +177,30 @@ fun WifiSyncSection(inViewModel: WifiSyncViewModel = hiltViewModel())
 				if (hasWifiNamePermission(vContext)) vScan = true
 				else vAsk.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
 			}) { Text("Scanner le QR code du PC") }
-			if (vPeers.pcs.isNotEmpty()) TextButton(onClick = inViewModel::syncNow) { Text("Synchroniser maintenant") }
+			if (vPeers.pcs.size > 1) TextButton(onClick = { inViewModel.syncNow() }, enabled = vStatus != WifiStatus.Working) { Text("Tout synchroniser") }
 		}
 		if (vPeers.pcs.isNotEmpty())
 		{
 			HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 			Text("PC appairés", style = MaterialTheme.typography.titleSmall)
+			Text("L’interrupteur d’un PC le joint automatiquement (au retour dans l’appli, après une saisie, en arrière-plan) ; coupé, il n’est joint que par son bouton « Synchroniser ».", style = MaterialTheme.typography.bodyMedium, color = vMuted)
 			vPeers.pcs.forEach { inPc ->
-				Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-					Column(Modifier.weight(1f)) {
-						Text(inPc.name, style = MaterialTheme.typography.bodyLarge)
-						Text(inPc.lastSync?.let { "Synchronisé le ${Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(kSyncTime)}" } ?: "Pas encore synchronisé", style = MaterialTheme.typography.bodySmall, color = vMuted)
+				Column(Modifier.fillMaxWidth()) {
+					Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+						Column(Modifier.weight(1f)) {
+							Text(inPc.name, style = MaterialTheme.typography.bodyLarge)
+							Text(
+								(inPc.lastSync?.let { "Synchronisé le ${Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(kSyncTime)}" } ?: "Pas encore synchronisé") + if (inPc.auto) " · automatique" else " · à la demande",
+								style = MaterialTheme.typography.bodySmall,
+								color = vMuted
+							)
+						}
+						Switch(checked = inPc.auto, onCheckedChange = { inViewModel.setAuto(inPc.id, it) }, modifier = Modifier.semantics { contentDescription = "Synchronisation automatique avec ${inPc.name}" })
 					}
-					TextButton(onClick = { inViewModel.remove(inPc.id) }) { Text("Retirer") }
+					Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+						TextButton(onClick = { inViewModel.syncNow(inPc.id) }, enabled = vStatus != WifiStatus.Working, modifier = Modifier.semantics { contentDescription = "Synchroniser avec ${inPc.name}" }) { Text("Synchroniser") }
+						TextButton(onClick = { inViewModel.remove(inPc.id) }) { Text("Retirer") }
+					}
 				}
 			}
 			Text("Réseau familial", style = MaterialTheme.typography.titleSmall)

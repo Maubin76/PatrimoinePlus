@@ -105,6 +105,7 @@ identifiant (A-03, C-12…) pour le retour.
 | B-09 | Provoquer un conflit (B-05), modifier encore sur le téléphone pendant que la fenêtre du PC est ouverte, puis choisir « Ce PC ». | Le PC montre de nouveau le conflit avec le dernier contenu du téléphone au lieu de l'écraser. |
 | B-10 | Pendant un conflit, fermer l'appli PC. | Fenêtre « Modifications non enregistrées » : « Enregistrer une copie… » écrit un classeur lisible ; « Annuler » garde l'appli ouverte. |
 | B-11 | PC : ouvrir la modification d'une opération, la supprimer sur le téléphone, attendre la synchronisation. | Le panneau du PC se ferme avec un message. |
+| B-12 | Téléphone appairé avec deux PC (ou un PC et un ancien PC) : Réglages › Synchronisation Wi-Fi ; couper l'interrupteur d'un PC ; saisir une opération sur le téléphone ; attendre quelques secondes, revenir dans l'appli ; puis toucher « Synchroniser » sous ce PC ; enfin « Tout synchroniser ». | Chaque PC montre sa dernière synchronisation et « automatique » ou « à la demande » ; la saisie part seulement vers le PC en automatique (l'état dit « À jour avec <ce PC> ») ; « Synchroniser » sous l'autre PC ne joint que lui ; « Tout synchroniser » joint les deux ; le réglage reste après un redémarrage du téléphone. |
 
 ## C. Appli PC (tableau de bord)
 

@@ -41,6 +41,8 @@ private val kJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }		//
 	port        : port de son serveur
 	addresses   : adresses connues (dernière réussie d'abord)
 	lastSync    : dernière synchronisation réussie (ms) ; null avant la première
+	auto        : joint par la synchronisation automatique (vrai par défaut) ;
+	              faux : seulement à la demande (bouton « Synchroniser » du PC)
 */
 @Serializable
 data class PairedPc(
@@ -49,7 +51,8 @@ data class PairedPc(
 	val key       : String,
 	val port      : Int,
 	val addresses : List<String> = emptyList(),
-	val lastSync  : Long?        = null
+	val lastSync  : Long?        = null,
+	val auto      : Boolean      = true
 )
 
 /*
@@ -115,7 +118,9 @@ sealed interface WifiStatus
 /*
 	Synchronisation Wi-Fi du téléphone, relais entre les PC : **seulement sur
 	le réseau familial** (nom du Wi-Fi reconnu, réseau non facturé à l'usage) ;
-	pour chaque PC appairé joignable (dernière adresse, puis recherche sur le
+	automatique (retour au premier plan, après une modification, arrière-plan)
+	avec les PC dont la synchronisation automatique est activée, ou à la
+	demande avec un PC choisi ou tous ; pour chaque PC visé joignable (dernière adresse, puis recherche sur le
 	réseau local), envoie les données du téléphone, adopte celles que le PC
 	renvoie (si le téléphone n'a pas changé entre-temps, après la sauvegarde
 	de sécurité), puis accuse réception. Le PC décide (voir PeerSyncServer).
@@ -192,7 +197,7 @@ class WifiSyncer @Inject constructor(
 				vReply.onFailure { vError = it.message ?: "PC injoignable" }
 				val vOk    = vReply.getOrNull() ?: continue										// réponse lue
 				if (vOk.action == kActRefused) return@withContext vOk.message ?: "appairage refusé"
-				val vPc    = PairedPc(inOffer.pcId, vOk.pc?.name ?: inOffer.pcName, toBase64(inOffer.key), inOffer.port, listOf(vHost) + inOffer.addresses.filter { it != vHost })	// PC appairé
+				val vPc    = PairedPc(inOffer.pcId, vOk.pc?.name ?: inOffer.pcName, toBase64(inOffer.key), inOffer.port, listOf(vHost) + inOffer.addresses.filter { it != vHost }, auto = load().pcs.firstOrNull { it.id == inOffer.pcId }?.auto ?: true)	// PC appairé (réglage automatique gardé s'il l'était déjà)
 				save(load().let { inPeers -> inPeers.copy(pcs = inPeers.pcs.filter { it.id != vPc.id } + vPc, home = (inPeers.home + listOf(vWifi) + vOk.home).distinct()) })	// interrupteur gardé
 				link(vPc)
 				return@withContext null
@@ -227,6 +232,20 @@ class WifiSyncer @Inject constructor(
 	}
 
 	/*
+		Inclut un PC dans la synchronisation automatique, ou l'en retire (il
+		n'est alors joint qu'à la demande).
+		inId : PC
+		inOn : vrai pour le joindre automatiquement
+	*/
+	fun setAuto(
+		inId : String,
+		inOn : Boolean
+	)
+	{
+		save(load().let { it.copy(pcs = it.pcs.map { inPc -> if (inPc.id == inId) inPc.copy(auto = inOn) else inPc }) })
+	}
+
+	/*
 		Active ou désactive la synchronisation Wi-Fi (désactivée par défaut) ;
 		désactivée, rien n'est tenté.
 		inOn : vrai pour l'activer
@@ -247,23 +266,43 @@ class WifiSyncer @Inject constructor(
 	}
 
 	/*
-		Synchronise avec chaque PC appairé joignable, seulement sur le réseau
+		Synchronisation automatique : avec chaque PC appairé joignable dont la
+		synchronisation automatique est activée, seulement sur le réseau
 		familial.
 	*/
-	suspend fun sync(): WifiStatus =
+	suspend fun sync(): WifiStatus = run(null, inManual = false)
+
+	/*
+		Synchronisation à la demande, seulement sur le réseau familial : avec un
+		PC choisi (même s'il n'est pas en automatique), ou avec tous.
+		inPcId : PC visé ; null pour tous les PC appairés
+	*/
+	suspend fun syncNow(inPcId: String? = null): WifiStatus = run(inPcId, inManual = true)
+
+	/*
+		Synchronise avec les PC visés.
+		inPcId   : PC visé ; null pour tous ceux de la demande
+		inManual : vrai à la demande (tous les PC), faux en automatique (PC en automatique)
+	*/
+	private suspend fun run(
+		inPcId   : String?,
+		inManual : Boolean
+	): WifiStatus =
 		fLock.withLock {
 			withContext(Dispatchers.IO) {
 				val vPeers = load()																		// appareils
 				val vNet   = network()																	// réseau du téléphone
+				val vPcs   = vPeers.pcs.filter { (inPcId == null || it.id == inPcId) && (inManual || it.auto) }	// PC visés
 				val vNext  = when
 				{
 					!vPeers.enabled                                   -> WifiStatus.Disabled
 					vPeers.pcs.isEmpty()                              -> WifiStatus.Unpaired
+					vPcs.isEmpty()                                    -> WifiStatus.Away(if (inManual) "Ce PC n’est plus appairé." else "Synchronisation automatique coupée pour tous les PC : touchez « Synchroniser » à côté d’un PC.")
 					!vNet.onWifi                                      -> WifiStatus.Away("Pas de Wi-Fi : synchronisation au retour à la maison.")
 					!vNet.unmetered                                   -> WifiStatus.Away("Wi-Fi facturé à l’usage : pas de synchronisation.")
 					vNet.wifi == null                                 -> WifiStatus.Away(if (!vNet.permission) "Autorisez la localisation pour reconnaître le Wi-Fi de la maison." else "Nom du Wi-Fi illisible : activez la localisation du téléphone.")
 					!isHomeNetwork(listOf(vNet.wifi), vPeers.home)    -> WifiStatus.Away("Hors du réseau familial (Wi-Fi « ${vNet.wifi.value} ») : synchronisation au retour à la maison.")
-					else                                              -> { fStatus.value = WifiStatus.Working; syncAll(vPeers) }
+					else                                              -> { fStatus.value = WifiStatus.Working; syncAll(vPcs) }
 				}
 				fStatus.value = vNext
 				vNext
@@ -271,16 +310,16 @@ class WifiSyncer @Inject constructor(
 		}
 
 	/*
-		Synchronise avec chaque PC joignable.
-		inPeers : appareils
+		Synchronise avec chaque PC visé joignable.
+		inPcs : PC visés
 	*/
-	private suspend fun syncAll(inPeers: PhonePeers): WifiStatus
+	private suspend fun syncAll(inPcs: List<PairedPc>): WifiStatus
 	{
 		val vFound   by lazy { runCatching { discover() }.getOrDefault(emptyList()) }			// PC trouvés sur le réseau local (au besoin)
 		val vReached = mutableListOf<String>()														// PC joints
 		var vWait    : String? = null																// choix attendu sur un PC
 		var vError   : WifiStatus.Failed? = null													// dernier échec
-		for (vPc in inPeers.pcs)
+		for (vPc in inPcs)
 		{
 			val vHosts = (vPc.addresses + vFound.filter { it.beacon.id == vPc.id }.map { it.address }).distinct()	// adresses à essayer
 			val vPort  = vFound.firstOrNull { it.beacon.id == vPc.id }?.beacon?.port ?: vPc.port					// port
@@ -301,7 +340,7 @@ class WifiSyncer @Inject constructor(
 		{
 			vError != null     -> vError!!
 			vWait != null      -> WifiStatus.Waiting(vWait!!)
-			vReached.isEmpty() -> WifiStatus.Failed("Aucun PC joignable : ouvrez PatrimoinePlus sur un PC de la maison.")
+			vReached.isEmpty() -> WifiStatus.Failed(if (inPcs.size == 1) "${inPcs.single().name} injoignable : ouvrez PatrimoinePlus sur ce PC." else "Aucun PC joignable : ouvrez PatrimoinePlus sur un PC de la maison.")
 			else               -> WifiStatus.Idle(inClock.millis(), vReached)
 		}
 	}

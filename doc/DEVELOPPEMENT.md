@@ -872,6 +872,17 @@ des deux côtés.
   un réseau familial, avec un téléphone appairé (ou pendant un appairage).
   Le téléphone est le **relais** : il passe d'un PC à l'autre et porte les
   modifications. Le PC décide (`PeerSyncServer`) ; le téléphone applique.
+- **PC par PC** (téléphone, Réglages › Synchronisation Wi-Fi) : chaque PC
+  appairé a un interrupteur « automatique » (`PairedPc.auto`, vrai par
+  défaut, gardé dans `appareils.json` du téléphone, jamais dans le fichier
+  d'échange, conservé si le PC est appairé de nouveau) et un bouton
+  « Synchroniser ». La synchronisation automatique (`WifiSyncer.sync` :
+  retour au premier plan, 4 s après une modification, tâche de fond) ne
+  joint que les PC en automatique ; « Synchroniser » (`syncNow(id)`) ne
+  joint que ce PC, même hors automatique ; « Tout synchroniser »
+  (`syncNow()`, à partir de deux PC) les joint tous. Sans PC en
+  automatique, rien n'est tenté automatiquement. Un PC seul injoignable est
+  nommé dans l'état. Après un appairage, seul le nouveau PC est joint.
 - **Appairage** : PC › page Appareils › « Appairer le téléphone » affiche un
   QR code (adresse, port, clé de la paire, valable 5 min) ; le téléphone le
   scanne (Réglages › Synchronisation Wi-Fi). La clé est gardée en clair dans

@@ -46,7 +46,8 @@ import java.time.Clock
 	simulé sur la boucle locale) : appairage avec l'offre du QR code, rien de
 	tenté hors du réseau familial ni sur un Wi-Fi facturé, saisie du
 	téléphone adoptée par le PC, saisie du PC adoptée par le téléphone, PC
-	retiré.
+	retiré ; avec deux PC, synchronisation automatique limitée aux PC en
+	automatique, synchronisation à la demande avec un seul PC ou avec tous.
 */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35])
@@ -147,13 +148,66 @@ class WifiSyncerTest
 	}
 
 	/*
-		PC injoignable : échec signalé, rien de modifié.
+		Deux PC appairés (bureau et salon, simulés sur la boucle locale) : le
+		salon sorti de l'automatique n'est plus joint par la synchronisation
+		automatique, seulement par sa synchronisation à la demande, qui ne
+		joint que lui ; « tous les PC » joint les deux ; sans PC en
+		automatique, la synchronisation automatique ne tente rien.
+	*/
+	@Test
+	fun chooseThePc() = runTest {
+		val vInfo   = DeviceInfo("pc-2", "PC du salon", "windows", "1.5", 9)				// second PC simulé
+		val vKey    = newLinkKey()																// clé de son offre
+		var vData   = fPcData!!																	// ses données
+		val vBases  = mutableMapOf<String, PeerBase>()											// ses versions communes
+		val vSync   = PeerSyncServer(object : PeerHost
+		{
+			override fun local(): BackupFile = vData
+			override fun adopt(inFile: BackupFile, inNote: String?) { vData = inFile }
+			override fun base(inPeerId: String): PeerBase? = vBases[inPeerId]
+			override fun record(inPeerId: String, inBase: PeerBase) { vBases[inPeerId] = inBase }
+			override fun ask(inChoice: PendingChoice?) {}
+		}, { HistoryAuthor(vInfo.id, vInfo.name) })												// décisions du second PC
+		val vServer = LinkServer({ vInfo }, { vKey }, { inCall ->
+			val vRequest = kJson.decodeFromString(PeerRequest.serializer(), inCall.request)	// demande
+			if (vRequest.op == kOpPair) kJson.encodeToString(PeerReply.serializer(), PeerReply(kActSame, pc = vInfo, home = listOf(kHome)))
+			else kJson.encodeToString(PeerReply.serializer(), vSync.answer(inCall.peerId, "Pixel", vRequest))
+		}).also { it.start(0, InetAddress.getLoopbackAddress()) }								// serveur du second PC
+		try
+		{
+			fSyncer.setEnabled(true)
+			assertNull(fSyncer.pair(offer()))
+			assertNull(fSyncer.pair(PairingOffer(vInfo.id, vInfo.name, listOf("127.0.0.1"), vServer.port, vKey, kClock.millis() + 60_000)))
+			assertEquals(listOf(true, true), fSyncer.peers.value.pcs.map { it.auto })		// automatique par défaut
+			fSyncer.setAuto(vInfo.id, false)
+			AccountRepository(fDb, kClock).create("Saisi sur le téléphone", AccountType.CHECKING, null, 100)
+			assertEquals(listOf("PC du bureau"), (fSyncer.sync() as WifiStatus.Idle).pcs)		// automatique : le bureau seul
+			assertTrue(fPcData!!.accounts.any { it.name == "Saisi sur le téléphone" })
+			assertTrue(vData.accounts.none { it.name == "Saisi sur le téléphone" })			// le salon n'a pas été joint
+			assertEquals(listOf("PC du salon"), (fSyncer.syncNow(vInfo.id) as WifiStatus.Idle).pcs)	// à la demande : le salon seul
+			assertTrue(vData.accounts.any { it.name == "Saisi sur le téléphone" })
+			assertEquals(listOf("PC du bureau", "PC du salon"), (fSyncer.syncNow() as WifiStatus.Idle).pcs)	// tous les PC
+			fSyncer.setAuto(kPc.id, false)
+			val vNone = fSyncer.sync()																// aucun PC en automatique
+			assertTrue(vNone is WifiStatus.Away && vNone.reason.contains("touchez « Synchroniser »"))
+			assertEquals(listOf(false, false), fSyncer.peers.value.pcs.map { it.auto })
+			assertNull(fSyncer.pair(offer()))														// nouvel appairage du bureau : réglage gardé
+			assertEquals(false, fSyncer.peers.value.pcs.single { it.id == kPc.id }.auto)
+		}
+		finally
+		{
+			vServer.stop()
+		}
+	}
+
+	/*
+		PC injoignable : échec signalé en le nommant, rien de modifié.
 	*/
 	@Test
 	fun unreachablePc() = runTest {
 		fSyncer.setEnabled(true)
 		assertNull(fSyncer.pair(offer()))
 		fServer.stop()
-		assertTrue((fSyncer.sync() as WifiStatus.Failed).message.contains("Aucun PC joignable"))
+		assertTrue((fSyncer.sync() as WifiStatus.Failed).message.contains("PC du bureau injoignable"))	// un seul PC visé : nommé
 	}
 }

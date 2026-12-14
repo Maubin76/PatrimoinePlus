@@ -72,7 +72,7 @@ biens immobiliers, objets de collection et crédits, et calcule votre
 | **Projection** | Patrimoine estimé à 5, 10, 20 ou 30 ans selon trois scénarios | — | ✅ |
 | **Recherche** | Recherche multicritère dans toutes les opérations, modification ou suppression groupée | — | ✅ |
 | **Rapprochement bancaire** | Comparaison avec le relevé CSV de la banque, création des opérations manquantes | — | ✅ |
-| **Synchronisation Wi-Fi** | Appairage par QR code, échanges chiffrés sur le Wi-Fi de la maison seulement, en tâche de fond ; fusion élément par élément, choix demandé si un même élément a changé des deux côtés | ✅ | ✅ |
+| **Synchronisation Wi-Fi** | Appairage par QR code, échanges chiffrés sur le Wi-Fi de la maison seulement, en tâche de fond ; sur le téléphone, chaque PC en automatique ou à la demande ; fusion élément par élément, choix demandé si un même élément a changé des deux côtés | ✅ | ✅ |
 | **Écosystème** | Schéma des PC et téléphones appairés, date de leur dernière synchronisation, historique des modifications | — | ✅ |
 | **Zone de notification** | Fermer la fenêtre garde l'appli près de l'horloge pour le téléphone ; démarrage avec Windows au choix | — | ✅ |
 | **Sauvegarde automatique** | Une sauvegarde par jour en classeur Excel lisible (téléphone : les 3 dernières ; PC : les 7 dernières, dans « Sauvegardes PC ») | ✅ | ✅ |
