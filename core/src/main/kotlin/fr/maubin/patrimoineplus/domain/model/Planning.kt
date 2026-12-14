@@ -34,6 +34,8 @@ enum class Frequency(
 	last        : dernière échéance déjà créée ; null avant la première (une
 	              opération supprimée n'est jamais recréée)
 	notes       : notes des opérations créées
+	section     : section où la ranger (choisie) ; null : rangée automatiquement
+	              (voir sectionOf)
 */
 data class Recurrence(
 	val id          : String,
@@ -46,8 +48,22 @@ data class Recurrence(
 	val start       : LocalDate,
 	val end         : LocalDate? = null,
 	val last        : LocalDate? = null,
-	val notes       : String?    = null
+	val notes       : String?    = null,
+	val section     : RecurrenceSection? = null
 )
+
+/*
+	Section d'une liste d'opérations récurrentes, dans l'ordre d'affichage.
+	label : titre de la section
+*/
+enum class RecurrenceSection(val label: String)
+{
+	HOUSING("Logement"),															// loyer, charges
+	SUBSCRIPTIONS("Abonnements"),													// musique, téléphone, box…
+	INSURANCE("Assurances"),														// auto, habitation…
+	TRANSFERS("Virements"),															// virements entre comptes, épargne
+	OTHER("Autres")																	// salaire, impôts et le reste
+}
 
 /*
 	Crédit amortissable, à mensualités constantes, rattaché à un compte de

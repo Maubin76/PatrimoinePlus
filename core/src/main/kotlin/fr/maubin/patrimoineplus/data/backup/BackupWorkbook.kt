@@ -29,7 +29,8 @@ import fr.maubin.patrimoineplus.ui.goals.MonthGoalKind
 import fr.maubin.patrimoineplus.domain.calc.kFamilyView
 import fr.maubin.patrimoineplus.domain.calc.hasManualOrder
 import fr.maubin.patrimoineplus.domain.calc.kNameOrder
-import fr.maubin.patrimoineplus.domain.calc.sortedByName
+import fr.maubin.patrimoineplus.domain.calc.sortedByName
+import fr.maubin.patrimoineplus.domain.model.RecurrenceSection
 
 // Intitulés des colonnes : ils servent aussi de clés à la lecture (l'ordre des colonnes est libre).
 private const val kDate        = "Date"										// date
@@ -80,6 +81,7 @@ private const val kSheetPrices     = "Cours"										// onglet des cours
 private const val kSheetStatements = "Relevés"									// onglet des relevés
 private const val kSheetFile       = "Fichier"									// onglet de signature
 private const val kSheetRecurring  = "Récurrences"								// onglet des opérations récurrentes (format 4)
+private const val kRecSection      = "Section"										// section choisie d'une récurrence (format 11) ; vide : automatique
 private const val kSheetLoans      = "Crédits"									// onglet des crédits (format 4)
 private const val kSheetProfiles   = "Profils"									// onglet des profils (format 6)
 private const val kSheetThemes     = "Thèmes"										// onglet des thèmes de couleurs (format 7)
@@ -288,14 +290,14 @@ internal fun backupSheets(inFile: BackupFile): List<Sheet>
 		Sheet(
 			kSheetRecurring,
 			listOf(Column(kLabel, 30.0), Column(kAccount, 22.0), Column(kTo, 22.0), Column(kCategory, 20.0), Column(kAmount, 15.0), Column(kFrequency, 16.0),
-				Column(kStart, 12.0), Column(kEnd, 12.0), Column(kLast, 14.0), Column(kNotes, 30.0)) + tech(kRecurrenceId, kAccountId, kToId, kCategoryId),
-			inFile.recurrences.sortedBy { it.label }.map { inRec ->
+				Column(kStart, 12.0), Column(kEnd, 12.0), Column(kLast, 14.0), Column(kNotes, 30.0), Column(kRecSection, 16.0)) + tech(kRecurrenceId, kAccountId, kToId, kCategoryId),
+			inFile.recurrences.sortedWith(compareBy(kNameOrder) { it.label }).map { inRec ->
 				listOf(
 					text(inRec.label), text(vAccounts[inRec.accountId]?.name.orEmpty()), text(inRec.toAccountId?.let { vAccounts[it]?.name }.orEmpty()),
 					text(inRec.categoryId?.let { vCategories[it]?.name }.orEmpty()), euros(inRec.amountCents),
 					text(Frequency.valueOf(inRec.frequency).label), Cell.Date(LocalDate.parse(inRec.start)),
 					inRec.end?.let { Cell.Date(LocalDate.parse(it)) } ?: Cell.Empty, inRec.last?.let { Cell.Date(LocalDate.parse(it)) } ?: Cell.Empty,
-					text(inRec.notes.orEmpty()),
+					text(inRec.notes.orEmpty()), text(inRec.section?.let { RecurrenceSection.valueOf(it).label }.orEmpty()),
 					techText(inRec.id), techText(inRec.accountId), techText(inRec.toAccountId.orEmpty()), techText(inRec.categoryId.orEmpty())
 				)
 			}
@@ -617,7 +619,8 @@ internal fun backupFromSheets(inSheets: List<ReadSheet>): BackupFile
 				start       = date(inRow.req(kStart)).toString(),
 				end         = inRow.opt(kEnd)?.let { date(it).toString() },
 				last        = inRow.opt(kLast)?.let { date(it).toString() },
-				notes       = inRow.opt(kNotes)
+				notes       = inRow.opt(kNotes),
+				section     = inRow.opt(kRecSection)?.let { enumName(it, RecurrenceSection.entries.map { inSection -> inSection.name to inSection.label }) }
 			)
 		},
 		loans        = vByName[kSheetLoans]?.also { requireColumns(it, kPrincipal, kRate, kMonths, kFirstDue, kLoanId, kAccountId, kPayFromId, kCategoryId) }?.rows.orEmpty().map { inRow ->

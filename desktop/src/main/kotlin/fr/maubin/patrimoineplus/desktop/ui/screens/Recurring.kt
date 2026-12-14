@@ -47,12 +47,18 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
 import fr.maubin.patrimoineplus.ui.components.GhostButton
+import fr.maubin.patrimoineplus.ui.planning.groupRecurrences
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 
 private val kDay = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRANCE)			// date d'une échéance
 
 /*
-	Opérations récurrentes : liste (libellé, comptes, fréquence, prochaine
-	échéance, montant), création et modification dans le panneau ;
+	Opérations récurrentes : une tuile par section (Logement, Abonnements,
+	Assurances, Virements, Autres ; sections vides masquées), opérations par
+	libellé (comptes, fréquence, prochaine échéance, montant), création et
+	modification dans le panneau ;
 	mensualités des crédits, rappelées en lecture seule. Chaque échéance est
 	créée automatiquement à sa date, sur le PC comme sur le téléphone.
 	Section de l'écran Opérations, sous la saisie rapide.
@@ -68,7 +74,8 @@ fun RecurringSection(
 	val vData  = inSpace.data																// données
 	val vNames = vData.accounts.associate { it.id to it.name }								// noms des comptes
 	val vToday = inSpace.today																// date du jour
-	val vRecs  = vData.recurrences.sortedWith(compareBy<Recurrence> { nextOccurrence(it, vToday) ?: java.time.LocalDate.MAX }.thenBy { it.label })	// par prochaine échéance
+	val vBudget by inController.budget.collectAsState()										// budget (domaines des catégories)
+	val vGroups = remember(vData.recurrences, vData.categories, vBudget) { groupRecurrences(vData.recurrences, vData.categories, vBudget.domains) }	// par section, puis par libellé
 	Column(
 		modifier            = Modifier.fillMaxWidth(),
 		verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -80,36 +87,44 @@ fun RecurringSection(
 			Spacer(Modifier.width(24.dp))
 			GhostButton(onClick = { inController.openPanel(Panel.Recurring(RecurrenceForm(start = vToday.plusDays(1), accountId = vData.accounts.firstOrNull { !it.archived && !it.type.isProperty }?.id))) }) { Text("Nouvelle récurrence") }
 		}
-		Tile(inTitle = "Opérations récurrentes") {
-			if (vRecs.isEmpty()) Hint("Aucune récurrence. Créez-en une ici, ou choisissez « Répéter » en saisissant une opération.")
-			vRecs.forEachIndexed { inIndex, inRec ->
-				if (inIndex > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-				val vNext = nextOccurrence(inRec, vToday)											// prochaine échéance
-				val vCat  = vData.categories.firstOrNull { it.id == inRec.categoryId }			// catégorie
-				Row(
-					modifier          = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Modifier") { inController.openPanel(Panel.Recurring(editRecurrenceForm(inRec, vData.categories))) }.padding(horizontal = 8.dp, vertical = 8.dp),
-					verticalAlignment = Alignment.CenterVertically
-				) {
-					val vBadge = operationAccent(inRec.amountCents)								// entrée ou sortie (thème Coloré)
-					Box(Modifier.size(32.dp).clip(CircleShape).background(vBadge?.first ?: Color.Transparent), contentAlignment = Alignment.Center) {
-						Icon(CategoryIcons.of(vCat?.icon ?: "repeat"), contentDescription = null, tint = vBadge?.second ?: LocalContentColor.current, modifier = Modifier.size(20.dp))
+		if (vGroups.isEmpty())
+		{
+			Tile(inTitle = "Opérations récurrentes") { Hint("Aucune récurrence. Créez-en une ici, ou choisissez « Répéter » en saisissant une opération.") }
+		}
+		vGroups.forEach { (inSection, inRecs) ->
+			Tile(
+				inTitle  = inSection.label,
+				inAction = { Text("${inRecs.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+			) {
+				inRecs.forEachIndexed { inIndex, inRec ->
+					if (inIndex > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+					val vNext = nextOccurrence(inRec, vToday)											// prochaine échéance
+					val vCat  = vData.categories.firstOrNull { it.id == inRec.categoryId }			// catégorie
+					Row(
+						modifier          = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClickLabel = "Modifier") { inController.openPanel(Panel.Recurring(editRecurrenceForm(inRec, vData.categories))) }.padding(horizontal = 8.dp, vertical = 8.dp),
+						verticalAlignment = Alignment.CenterVertically
+					) {
+						val vBadge = operationAccent(inRec.amountCents)								// entrée ou sortie (thème Coloré)
+						Box(Modifier.size(32.dp).clip(CircleShape).background(vBadge?.first ?: Color.Transparent), contentAlignment = Alignment.Center) {
+							Icon(CategoryIcons.of(vCat?.icon ?: "repeat"), contentDescription = null, tint = vBadge?.second ?: LocalContentColor.current, modifier = Modifier.size(20.dp))
+						}
+						Spacer(Modifier.width(16.dp))
+						Column(Modifier.weight(1f)) {
+							Text(inRec.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+							Text(
+								text     = listOfNotNull(
+									vNames[inRec.accountId].orEmpty() + (inRec.toAccountId?.let { " → ${vNames[it].orEmpty()}" } ?: vCat?.let { " · ${it.name}" }.orEmpty()),
+									inRec.frequency.label,
+									vNext?.let { "prochaine le ${it.format(kDay)}" } ?: "terminée"
+								).joinToString(" · "),
+								style    = MaterialTheme.typography.bodyMedium,
+								color    = MaterialTheme.colorScheme.onSurfaceVariant,
+								maxLines = 1,
+								overflow = TextOverflow.Ellipsis
+							)
+						}
+						AmountText(inCents = inRec.amountCents, inStyle = MaterialTheme.typography.bodyLarge, inShowPlusSign = inRec.toAccountId == null)
 					}
-					Spacer(Modifier.width(16.dp))
-					Column(Modifier.weight(1f)) {
-						Text(inRec.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-						Text(
-							text     = listOfNotNull(
-								vNames[inRec.accountId].orEmpty() + (inRec.toAccountId?.let { " → ${vNames[it].orEmpty()}" } ?: vCat?.let { " · ${it.name}" }.orEmpty()),
-								inRec.frequency.label,
-								vNext?.let { "prochaine le ${it.format(kDay)}" } ?: "terminée"
-							).joinToString(" · "),
-							style    = MaterialTheme.typography.bodyMedium,
-							color    = MaterialTheme.colorScheme.onSurfaceVariant,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis
-						)
-					}
-					AmountText(inCents = inRec.amountCents, inStyle = MaterialTheme.typography.bodyLarge, inShowPlusSign = inRec.toAccountId == null)
 				}
 			}
 		}

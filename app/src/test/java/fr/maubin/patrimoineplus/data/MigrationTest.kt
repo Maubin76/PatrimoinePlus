@@ -215,4 +215,22 @@ class MigrationTest
 		assertEquals(setOf("Livret A", "Compte courant"), vDb.backupDao().accounts().map { it.name }.toSet())
 		vDb.close()
 	}
+
+	/*
+		Version 9 → 10 : colonne de la section des récurrences ajoutée, vide
+		(rangement automatique) ; récurrences intactes.
+	*/
+	@Test
+	fun version9To10AddsRecurrenceSection() = runTest {
+		val vContext = ApplicationProvider.getApplicationContext<Context>()		// contexte
+		oldDatabase(
+			9, "migration-test-10.db",
+			"INSERT INTO recurrence (id, label, accountId, toAccountId, categoryId, amountCents, frequency, start, endDate, last, notes) VALUES ('r1', 'Loyer', 'a1', NULL, 'c1', -80000, 'MONTHLY', '2026-11-05', NULL, NULL, NULL)"
+		)
+		val vDb = Room.databaseBuilder(vContext, PatrimoineDatabase::class.java, "migration-test-10.db").allowMainThreadQueries().build()	// version actuelle
+		val vRecs = vDb.planningDao().recurrences()												// récurrences migrées
+		assertEquals(listOf("Loyer"), vRecs.map { it.label })
+		assertEquals(listOf<String?>(null), vRecs.map { it.section })
+		vDb.close()
+	}
 }

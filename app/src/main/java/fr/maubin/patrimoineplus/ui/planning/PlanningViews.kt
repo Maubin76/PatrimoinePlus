@@ -52,20 +52,26 @@ import fr.maubin.patrimoineplus.ui.components.LocalAmountsHidden
 import fr.maubin.patrimoineplus.domain.calc.PropertyItem
 import fr.maubin.patrimoineplus.ui.account.AccountExtras
 import fr.maubin.patrimoineplus.ui.components.accountLabel
-import fr.maubin.patrimoineplus.ui.components.LemonPillButton
+import fr.maubin.patrimoineplus.ui.components.LemonPillButton
+import fr.maubin.patrimoineplus.ui.planning.groupRecurrences
+import fr.maubin.patrimoineplus.ui.planning.autoSection
+import fr.maubin.patrimoineplus.domain.model.RecurrenceSection
+import fr.maubin.patrimoineplus.ui.budget.ExpenseTheme
 
 private val kDay = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.FRANCE)			// date d'une échéance
 
 /*
-	Section des opérations récurrentes (onglet Comptes) : libellé, compte,
-	fréquence et prochaine échéance, montant ; toucher pour modifier ;
-	« Ajouter ».
-	inRecs       : récurrences
+	Opérations récurrentes : une carte par section (Logement, Abonnements,
+	Assurances, Virements, Autres ; sections vides masquées), opérations par
+	libellé (comptes, catégorie, fréquence, prochaine échéance, montant), un
+	toucher pour modifier ; « Ajouter » en tête.
+	inRecs       : opérations récurrentes
 	inAccounts   : comptes (noms)
-	inCategories : catégories (noms)
+	inCategories : catégories (noms, sections)
 	inToday      : date du jour
 	inOnAdd      : nouvelle récurrence
 	inOnOpen     : ouvre une récurrence
+	inDomains    : domaines du budget choisis pour les catégories
 */
 @Composable
 fun RecurrencesSection(
@@ -74,37 +80,45 @@ fun RecurrencesSection(
 	inCategories : List<Category>,
 	inToday      : LocalDate,
 	inOnAdd      : () -> Unit,
-	inOnOpen     : (Recurrence) -> Unit
+	inOnOpen     : (Recurrence) -> Unit,
+	inDomains    : Map<String, ExpenseTheme> = emptyMap()
 )
 {
 	val vNames  = inAccounts.associate { it.id to it.name }								// noms des comptes
 	val vColors = MaterialTheme.colorScheme												// palette courante
+	val vGroups = remember(inRecs, inCategories, inDomains) { groupRecurrences(inRecs, inCategories, inDomains) }	// par section, puis par libellé
 	SectionHeader(inTitle = "Opérations récurrentes", inLinkLabel = "Ajouter", inOnLink = inOnAdd)
 	Spacer(Modifier.height(8.dp))
-	BorderedCard {
-		if (inRecs.isEmpty())
-		{
+	if (vGroups.isEmpty())
+	{
+		BorderedCard {
 			EmptyState(inTitle = "Aucune récurrence", inBody = "Salaire, loyer, abonnements, versements : chaque échéance crée l’opération toute seule. Ou choisissez « Répéter » en saisissant une opération.")
 		}
-		inRecs.sortedBy { nextOccurrence(it, inToday) ?: LocalDate.MAX }.forEachIndexed { inIndex, inRec ->
-			if (inIndex > 0) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = vColors.outlineVariant)
-			val vNext = nextOccurrence(inRec, inToday)												// prochaine échéance
-			Row(
-				modifier          = Modifier.fillMaxWidth().clickable(onClickLabel = "Modifier") { inOnOpen(inRec) }.padding(horizontal = 20.dp, vertical = 12.dp),
-				verticalAlignment = Alignment.CenterVertically
-			) {
-				Column(Modifier.weight(1f)) {
-					Text(inRec.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-					Text(
-						text     = (vNames[inRec.accountId].orEmpty() + (inRec.toAccountId?.let { " → ${vNames[it].orEmpty()}" } ?: inCategories.firstOrNull { it.id == inRec.categoryId }?.let { " · ${it.name}" }.orEmpty())),
-						style    = MaterialTheme.typography.bodyMedium,
-						color    = vColors.onSurfaceVariant,
-						maxLines = 1,
-						overflow = TextOverflow.Ellipsis
-					)
-					Text(inRec.frequency.label + " · " + (vNext?.let { "prochaine le ${it.format(kDay)}" } ?: "terminée"), style = MaterialTheme.typography.bodySmall, color = vColors.onSurfaceVariant)
+	}
+	vGroups.forEachIndexed { inGroup, (inSection, inSectionRecs) ->
+		if (inGroup > 0) Spacer(Modifier.height(16.dp))
+		Text(inSection.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+		BorderedCard {
+			inSectionRecs.forEachIndexed { inIndex, inRec ->
+				if (inIndex > 0) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = vColors.outlineVariant)
+				val vNext = nextOccurrence(inRec, inToday)											// prochaine échéance
+				Row(
+					modifier          = Modifier.fillMaxWidth().clickable(onClickLabel = "Modifier") { inOnOpen(inRec) }.padding(horizontal = 20.dp, vertical = 12.dp),
+					verticalAlignment = Alignment.CenterVertically
+				) {
+					Column(Modifier.weight(1f)) {
+						Text(inRec.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+						Text(
+							text     = (vNames[inRec.accountId].orEmpty() + (inRec.toAccountId?.let { " → ${vNames[it].orEmpty()}" } ?: inCategories.firstOrNull { it.id == inRec.categoryId }?.let { " · ${it.name}" }.orEmpty())),
+							style    = MaterialTheme.typography.bodyMedium,
+							color    = vColors.onSurfaceVariant,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis
+						)
+						Text(inRec.frequency.label + " · " + (vNext?.let { "prochaine le ${it.format(kDay)}" } ?: "terminée"), style = MaterialTheme.typography.bodySmall, color = vColors.onSurfaceVariant)
+					}
+					AmountText(inCents = inRec.amountCents, inStyle = MaterialTheme.typography.bodyLarge, inShowPlusSign = inRec.toAccountId == null)
 				}
-				AmountText(inCents = inRec.amountCents, inStyle = MaterialTheme.typography.bodyLarge, inShowPlusSign = inRec.toAccountId == null)
 			}
 		}
 	}
@@ -120,6 +134,7 @@ fun RecurrencesSection(
 	inOnSave     : enregistre ; reçoit les erreurs et le refus éventuel
 	inOnDelete   : supprime la récurrence modifiée
 	inOnDismiss  : fermeture
+	inDomains    : domaines du budget choisis pour les catégories (section automatique)
 */
 @Composable
 fun RecurrenceSheet(
@@ -128,7 +143,8 @@ fun RecurrenceSheet(
 	inCategories : List<Category>,
 	inOnSave     : (RecurrenceForm, (RecurrenceErrors, String?) -> Unit) -> Unit,
 	inOnDelete   : () -> Unit,
-	inOnDismiss  : () -> Unit
+	inOnDismiss  : () -> Unit,
+	inDomains    : Map<String, ExpenseTheme> = emptyMap()
 )
 {
 	var vForm    by remember { mutableStateOf(inStart) }									// saisie en cours
@@ -158,6 +174,10 @@ fun RecurrenceSheet(
 		DateInput(vForm.start, { vForm = vForm.copy(start = it) }, "Première échéance")
 		TextInput(vEndText, { vEndText = it }, "Fin (facultatif)", vErrors.end ?: vEndError, "JJ/MM/AAAA ; vide : sans fin")
 		TextInput(vForm.notes, { vForm = vForm.copy(notes = it) }, "Notes (facultatif)")
+		val vAuto = autoSection(vForm, inCategories, inDomains)								// section automatique
+		Picker("Section", listOf<Pair<String?, String>>("" to "Automatique : ${vAuto.label}") + RecurrenceSection.entries.map { it.name to it.label }, vForm.section?.name ?: "", null) { inName ->
+			vForm = vForm.copy(section = RecurrenceSection.entries.firstOrNull { it.name == inName })
+		}
 		Text("Chaque échéance crée l’opération à sa date ; une échéance déjà passée est créée dès l’enregistrement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 		vGeneral?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error) }
 		LemonPillButton(

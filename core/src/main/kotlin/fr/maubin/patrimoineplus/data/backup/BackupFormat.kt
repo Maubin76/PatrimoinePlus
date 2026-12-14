@@ -30,10 +30,11 @@ import fr.maubin.patrimoineplus.data.budgetOf
 import fr.maubin.patrimoineplus.data.goalsByScope
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.int
+import kotlinx.serialization.json.int
+import fr.maubin.patrimoineplus.domain.model.RecurrenceSection
 
 const val kBackupFormat  = "patrimoineplus"										// signature du fichier
-const val kBackupVersion = 11													// version du format (2 : symbole de cotation des actifs ; 3 : comptes de biens ; 4 : opérations récurrentes et crédits ; 5 : mensualités en une opération, bien financé ; 6 : profils et propriétaires des comptes ; 7 : thèmes de couleurs ; 8 : budget et objectifs ; 9 : historique des modifications ; 10 : domaines des catégories et comptes suivis par le budget ; 11 : ordre alphabétique par défaut, ordre manuel non nul)
+const val kBackupVersion = 11													// version du format (2 : symbole de cotation des actifs ; 3 : comptes de biens ; 4 : opérations récurrentes et crédits ; 5 : mensualités en une opération, bien financé ; 6 : profils et propriétaires des comptes ; 7 : thèmes de couleurs ; 8 : budget et objectifs ; 9 : historique des modifications ; 10 : domaines des catégories et comptes suivis par le budget ; 11 : ordre alphabétique par défaut, ordre manuel non nul, section des opérations récurrentes)
 
 private val kJson = Json { prettyPrint = true; ignoreUnknownKeys = false }		// lecteur et écrivain JSON
 private val kCompact = Json { ignoreUnknownKeys = true }						// budget et objectifs en base (téléphone)
@@ -364,7 +365,8 @@ data class RecurrenceDto(
 	val start       : String,
 	val end         : String? = null,
 	val last        : String? = null,
-	val notes       : String? = null
+	val notes       : String? = null,
+	val section     : String? = null
 )
 
 /*
@@ -670,13 +672,13 @@ private fun toDomain(inFile: BackupFile): DomainContent =
 	Opération récurrente du domaine ; lève une exception sur une valeur inconnue.
 */
 fun RecurrenceDto.toDomain(): Recurrence =
-	Recurrence(id, label, accountId, toAccountId, categoryId, amountCents, Frequency.valueOf(frequency), LocalDate.parse(start), end?.let(LocalDate::parse), last?.let(LocalDate::parse), notes)
+	Recurrence(id, label, accountId, toAccountId, categoryId, amountCents, Frequency.valueOf(frequency), LocalDate.parse(start), end?.let(LocalDate::parse), last?.let(LocalDate::parse), notes, section?.let { RecurrenceSection.valueOf(it) })
 
 /*
 	Opération récurrente exportée.
 */
 fun Recurrence.toDto(): RecurrenceDto =
-	RecurrenceDto(id, label, accountId, toAccountId, categoryId, amountCents, frequency.name, start.toString(), end?.toString(), last?.toString(), notes)
+	RecurrenceDto(id, label, accountId, toAccountId, categoryId, amountCents, frequency.name, start.toString(), end?.toString(), last?.toString(), notes, section?.name)
 
 /*
 	Crédit du domaine ; lève une exception sur une date illisible.

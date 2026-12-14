@@ -35,7 +35,8 @@ import java.time.ZoneOffset
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
-import fr.maubin.patrimoineplus.domain.calc.nextOrder
+import fr.maubin.patrimoineplus.domain.calc.nextOrder
+import fr.maubin.patrimoineplus.data.backup.decodePlans
 
 /*
 	Dépôt des opérations récurrentes et des crédits : mêmes règles que sur le
@@ -54,6 +55,12 @@ class PlanningRepository @Inject constructor(
 
 	// Opérations récurrentes.
 	fun observeRecurrences(): Flow<List<Recurrence>> = fDao.observeRecurrences().map { inList -> inList.map { it.toDomain() } }
+
+	// Domaines du budget choisis pour les catégories (budget du PC gardé tel quel), suivis.
+	fun observeDomains(): Flow<Map<String, ExpenseTheme>> =
+		inDb.backupDao().observePlans().map { inText ->
+			inText?.let(::decodePlans)?.budgetDomains.orEmpty().mapNotNull { inRow -> ExpenseTheme.entries.firstOrNull { it.name == inRow.theme }?.let { inRow.categoryId to it } }.toMap()
+		}
 
 	// Crédits.
 	fun observeLoans(): Flow<List<Loan>> = fDao.observeLoans().map { inList -> inList.map { it.toDomain() } }

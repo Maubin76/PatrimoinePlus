@@ -22,6 +22,8 @@ import fr.maubin.patrimoineplus.ui.planning.checkRecurrence
 import fr.maubin.patrimoineplus.ui.components.accountLabel
 import fr.maubin.patrimoineplus.ui.components.GhostButton
 import fr.maubin.patrimoineplus.ui.components.LemonPillButton
+import fr.maubin.patrimoineplus.ui.planning.autoSection
+import fr.maubin.patrimoineplus.domain.model.RecurrenceSection
 
 /*
 	Nature d'une récurrence dans le panneau.
@@ -105,6 +107,13 @@ fun RecurrencePanel(
 		DateField(vForm.start, { inDate -> vBadDay = inDate == null; inDate?.let { vForm = vForm.copy(start = it) } }, "Première échéance")
 		FormField(vEndText, { vEndText = it }, "Fin (facultatif)", vErrors.end, inSupport = "JJ/MM/AAAA ; vide : sans fin")
 		FormField(vForm.notes, { vForm = vForm.copy(notes = it) }, "Notes (facultatif)")
+		val vAuto = autoSection(vForm, vData.categories, inController.budget.value.domains)	// section automatique
+		Picker(
+			"Section",
+			listOf("" to "Automatique : ${vAuto.label}") + RecurrenceSection.entries.map { it.name to it.label },
+			vForm.section?.name ?: "",
+			{ inName -> vForm = vForm.copy(section = RecurrenceSection.entries.firstOrNull { it.name == inName }) }
+		)
 		Text("Chaque échéance crée l’opération à sa date. Une échéance déjà passée est créée dès l’enregistrement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 	}
 }

@@ -16,7 +16,8 @@ import fr.maubin.patrimoineplus.domain.model.Frequency
 import fr.maubin.patrimoineplus.domain.model.Loan
 import fr.maubin.patrimoineplus.domain.model.Recurrence
 import fr.maubin.patrimoineplus.domain.calc.decodeShares
-import fr.maubin.patrimoineplus.domain.calc.encodeShares
+import fr.maubin.patrimoineplus.domain.calc.encodeShares
+import fr.maubin.patrimoineplus.domain.model.RecurrenceSection
 
 // Conversions entre les tables Room et les modèles du domaine.
 
@@ -137,13 +138,13 @@ fun Transaction.toTradeEntities(): List<TradeEntity> =
 	Opération récurrente de la base vers le domaine.
 */
 fun RecurrenceEntity.toDomain(): Recurrence =
-	Recurrence(id, label, accountId, toAccountId, categoryId, amountCents, Frequency.valueOf(frequency), start, endDate, last, notes)
+	Recurrence(id, label, accountId, toAccountId, categoryId, amountCents, Frequency.valueOf(frequency), start, endDate, last, notes, section?.let { inName -> RecurrenceSection.entries.firstOrNull { it.name == inName } })
 
 /*
 	Opération récurrente du domaine vers la base.
 */
 fun Recurrence.toEntity(): RecurrenceEntity =
-	RecurrenceEntity(id, label, accountId, toAccountId, categoryId, amountCents, frequency.name, start, end, last, notes)
+	RecurrenceEntity(id, label, accountId, toAccountId, categoryId, amountCents, frequency.name, start, end, last, notes, section?.name)
 
 /*
 	Crédit de la base vers le domaine.

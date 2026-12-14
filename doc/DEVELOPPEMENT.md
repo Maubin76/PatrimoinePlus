@@ -386,7 +386,18 @@ Détail complet : [`doc/SPEC.md` § 2](SPEC.md#2-modèle-de-données).
   la récurrence retient sa dernière échéance créée, si bien qu'une opération
   supprimée n'est pas recréée. Saisie : « Répéter » dans la saisie d'une
   opération, ou section « Opérations récurrentes » (onglet Comptes du
-  téléphone, écran Opérations du PC, sous la saisie rapide).
+  téléphone, écran Opérations du PC, sous la saisie rapide). La liste est
+  **rangée par sections** (`ui/planning/RecurrenceSections.kt`), dans cet
+  ordre : Logement, Abonnements, Assurances, Virements, Autres (sections
+  vides masquées), puis par libellé. Rangement automatique : virement →
+  Virements ; catégorie ou libellé « Assurance… » → Assurances ; catégorie
+  du domaine Logement du budget ou libellé « Loyer… » → Logement ; domaine
+  Abonnements ou libellé « Abonnement… » → Abonnements ; sinon Autres. Le
+  choix **« Section »** de la saisie (« Automatique : … » par défaut) range
+  une récurrence ailleurs ; gardé dans le fichier d'échange (format 11,
+  colonne Section de l'onglet Récurrences, vide = automatique) et dans la
+  base du téléphone (version 10). Le téléphone lit les domaines du budget
+  dans le budget du PC qu'il garde.
 - **Crédits** : un compte Crédit créé avec son tableau d'amortissement
   (montant, taux nominal, durée, première mensualité, assurance mensuelle,
   compte payeur, catégorie des intérêts, « Crédit » créée si besoin) ;

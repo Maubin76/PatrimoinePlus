@@ -152,7 +152,7 @@ construction. Seule la mise en page diffère.
 |---|---|
 | `MainActivity.kt`, `PatrimoineApplication.kt` | entrée de l'appli |
 | `di/` | modules Hilt (horloge, base, réglages, source de cours) |
-| `data/db/` | base **Room** (`PatrimoineDatabase`, version 9, schémas exportés dans `app/schemas`) |
+| `data/db/` | base **Room** (`PatrimoineDatabase`, version 10, schémas exportés dans `app/schemas`) |
 | `data/repo/` | dépôts ; toute opération passe par `TransactionValidator` |
 | `data/settings/` | réglages DataStore (`SettingsRepository`) |
 | `data/link/`, `data/sync/` | synchro Wi-Fi côté téléphone (`WifiSyncer`, `WifiSyncWorker`, `SyncStore`) |

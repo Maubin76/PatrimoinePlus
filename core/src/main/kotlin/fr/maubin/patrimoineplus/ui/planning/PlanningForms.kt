@@ -17,6 +17,7 @@ import java.time.LocalDate
 import java.util.UUID
 import kotlin.math.abs
 import kotlin.math.roundToLong
+import fr.maubin.patrimoineplus.domain.model.RecurrenceSection
 
 // Saisie des crédits et des opérations récurrentes, partagée par le
 // téléphone et le PC.
@@ -149,7 +150,8 @@ data class RecurrenceForm(
 	val end         : LocalDate? = null,
 	val notes       : String     = "",
 	val refund      : Boolean    = false,
-	val last        : LocalDate? = null
+	val last        : LocalDate? = null,
+	val section     : RecurrenceSection? = null
 )
 
 /*
@@ -191,7 +193,8 @@ fun editRecurrenceForm(
 		end         = inRec.end,
 		notes       = inRec.notes.orEmpty(),
 		refund      = inRec.toAccountId == null && inRec.amountCents > 0 && inCategories.firstOrNull { it.id == inRec.categoryId }?.kind == CategoryKind.EXPENSE,
-		last        = inRec.last
+		last        = inRec.last,
+		section     = inRec.section
 	)
 
 /*
@@ -242,7 +245,8 @@ fun buildRecurrence(inForm: RecurrenceForm): Recurrence
 		start       = inForm.start,
 		end         = inForm.end,
 		last        = inForm.last,
-		notes       = inForm.notes.trim().ifEmpty { null }
+		notes       = inForm.notes.trim().ifEmpty { null },
+		section     = inForm.section
 	)
 }
 

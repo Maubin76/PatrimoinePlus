@@ -44,6 +44,8 @@ class Converters
 	Version 8 : budget et objectifs du PC gardés (table ajoutée, migration automatique).
 	Version 9 : ordre alphabétique par défaut (schéma inchangé ; les ordres des
 	comptes et des catégories sont remis à zéro, voir AlphabeticalOrder).
+	Version 10 : section choisie d'une opération récurrente (colonne ajoutée,
+	migration automatique).
 */
 @Database(
 	entities     = [
@@ -61,9 +63,9 @@ class Converters
 		ThemeEntity::class,
 		PlanEntity::class
 	],
-	version       = 9,
+	version       = 10,
 	exportSchema  = true,
-	autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9, spec = AlphabeticalOrder::class)]
+	autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9, spec = AlphabeticalOrder::class), AutoMigration(from = 9, to = 10)]
 )
 @TypeConverters(Converters::class)
 abstract class PatrimoineDatabase : RoomDatabase()

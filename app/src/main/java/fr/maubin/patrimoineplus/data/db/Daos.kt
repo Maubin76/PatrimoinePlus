@@ -401,6 +401,10 @@ interface BackupDao
 	@Query("SELECT content FROM plan WHERE `key` = 'plans'")
 	suspend fun plans(): String?
 
+	// Budget et objectifs du PC, en texte, suivis ; null sans.
+	@Query("SELECT content FROM plan WHERE `key` = 'plans'")
+	fun observePlans(): Flow<String?>
+
 	/*
 		Enregistre le budget et les objectifs du PC.
 		inPlan : ligne « plans »

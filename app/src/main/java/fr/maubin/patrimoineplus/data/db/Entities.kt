@@ -213,7 +213,8 @@ data class RecurrenceEntity(
 	val start            : LocalDate,										// première échéance
 	val endDate          : LocalDate?,										// dernière échéance possible
 	val last             : LocalDate?,										// dernière échéance créée
-	val notes            : String?											// notes
+	val notes            : String?,											// notes
+	val section          : String? = null									// section choisie (version 10) ; null : automatique
 )
 
 /*

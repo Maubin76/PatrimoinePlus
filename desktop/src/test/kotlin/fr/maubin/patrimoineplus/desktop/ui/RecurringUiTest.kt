@@ -145,6 +145,31 @@ class RecurringUiTest
 	}
 
 	/*
+		Sections : les récurrences de la démonstration rangées dans
+		Abonnements, Assurances, Virements et Autres (Logement, vide, masquée),
+		par libellé ; « Section » du panneau propose la section automatique et
+		déplace une récurrence.
+	*/
+	@Test
+	fun sections()
+	{
+		val vApp = demo()																	// démonstration
+		vApp.show(Screen.OPERATIONS)
+		fCompose.setContent { App(vApp) { null } }
+		fCompose.waitForIdle()
+		listOf("Abonnements", "Assurances", "Virements", "Autres").forEach { fCompose.onNodeWithText(it).performScrollTo().assertExists() }
+		assertEquals(0, fCompose.onAllNodesWithText("Logement").fetchSemanticsNodes().size)
+		capture(vApp, "20-recurrences-sections")
+		fCompose.onNodeWithText("Abonnement musique").performScrollTo().performClick()
+		fCompose.waitForIdle()
+		fCompose.onAllNodesWithText("Automatique : Abonnements").onLast().assertExists()
+		pick("Automatique : Abonnements", "Autres")
+		fCompose.onAllNodesWithText("Enregistrer").onLast().performClick()
+		fCompose.waitForIdle()
+		assertEquals(fr.maubin.patrimoineplus.domain.model.RecurrenceSection.OTHER, vApp.workspace.value.data.recurrences.single { it.label == "Abonnement musique" }.section)
+	}
+
+	/*
 		« Répéter » à la saisie d'une opération : l'opération et sa récurrence
 		(première échéance un mois plus tard) ; crédit créé par le panneau du
 		compte : compte Crédit, capital restant dû, mensualités passées tenues

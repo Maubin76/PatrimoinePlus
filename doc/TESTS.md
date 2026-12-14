@@ -1,11 +1,11 @@
 # Tests
 
-Tous les tests tournent sur la JVM, sans émulateur (420 tests au total) :
+Tous les tests tournent sur la JVM, sans émulateur (425 tests au total) :
 
 ```sh
-./gradlew :core:test                    # module commun : 214 tests, Kotlin pur (core/src/test)
-./gradlew :app:testDebugUnitTest        # appli Android : 86 tests, Robolectric (app/src/test)
-./gradlew :desktop:test                 # appli PC : 120 tests (desktop/src/test)
+./gradlew :core:test                    # module commun : 217 tests, Kotlin pur (core/src/test)
+./gradlew :app:testDebugUnitTest        # appli Android : 87 tests, Robolectric (app/src/test)
+./gradlew :desktop:test                 # appli PC : 121 tests (desktop/src/test)
 ./gradlew :app:recordRoborazziDebug     # régénère les captures d'écran
 ```
 
@@ -34,6 +34,7 @@ communes (fausse source de cours, réponses Yahoo enregistrées) sont dans
 | `QuotesTest` (3) | `data/market/Quotes` | sur de **vraies réponses Yahoo Finance enregistrées** (`test/resources/yahoo`, 2026-10-09) : lecture d'une recherche et d'un historique (devise, nom, place, dernier cours, séances, jours sans clôture), symbole inconnu ; **choix de la cotation en euros** : CW8 directe, IWDA (seulement en dollars dans la recherche) refusée sans essai et trouvée à Amsterdam avec essai, marquée « à confirmer » ; cours à enregistrer : dernière séance de chaque mois passé puis dernier cours, en dix-millièmes |
 | `QuoteUpdaterTest` (3) | `data/market/QuoteUpdater` (Room en mémoire) | symbole trouvé et enregistré à partir de l'ISIN, fins de mois et dernier cours enregistrés, pas de doublon à la mise à jour suivante ; titres sans correspondance directe ou sans ISIN signalés ; **service injoignable** : erreur rendue, rien d'enregistré ; premier jour à demander (trous de l'historique) |
 | `OrderingTest` (4), `NameOrderUiTest` (2), `MigrationTest.version8To9SortsByName`, `DataLayerTest.accountsAreCreatedInApp` | ordre alphabétique | noms à la française (accents et majuscules ignorés) ; comptes par type puis nom, catégories par nom, ordre manuel respecté ; nouvel élément à 0 dans une liste alphabétique, à la fin d'une liste réorganisée (rangs à partir de 1) ; « Trier par nom » (éditeur, dépôts du téléphone, boutons du tableau de bord et des catégories du PC) ; fichier du format 10 relu par nom, format 11 gardé ; démonstration par nom ; base du téléphone 8 → 9 : ordres remis à zéro |
+| `RecurrenceSectionsTest` (3), `RecurringUiTest.sections`, `MigrationTest.version9To10AddsRecurrenceSection` | sections des récurrences | rangement automatique (virement, assurance par catégorie ou libellé, logement par domaine ou « Loyer », abonnement, autres ; domaine choisi du budget), section choisie qui l'emporte ; sections dans l'ordre, vides écartées, par libellé ; section proposée et gardée par la saisie, relue du classeur ; PC : tuiles Abonnements, Assurances, Virements, Autres de la démonstration, « Section » du panneau (capture `20-recurrences-sections.png`) ; base du téléphone 9 → 10 |
 | `MigrationTest` (4) | `data/db` (migrations 1 → 2 → 3 → 4 → 5) | une vraie base de la version 1, créée à partir du schéma exporté, est ouverte par la version actuelle : actifs conservés, symbole vide puis modifiable ; une base de la version 2 : opérations et jambes conservées, sans opération liée ; une base de la version 3 : tables des récurrences et des crédits créées, vides ; une base de la version 4 : crédit conservé, bien financé vide |
 | `AccountWeightsTest` (1) | `ui/accounts` (`accountWeights`), `domain/calc` (`wholePercents`) | part de chaque compte dans le patrimoine : valeurs comptées positives seulement (découvert et compte vide exclus), rang de la plus grosse à la plus petite, parts entières qui font 100, part détenue prise en compte ; parts entières génériques dans l'ordre reçu |
 | `BackupNamingTest` (1) | `data/backup/BackupNaming` | nom daté des sauvegardes ; **rotation** : les 3 plus récentes gardées, fichiers étrangers au modèle jamais touchés ni comptés (**fichier d'échange de la synchronisation**) |

@@ -58,7 +58,7 @@ biens immobiliers, objets de collection et crédits, et calcule votre
 | **Répartition** | Par type de compte et par titre, en barre ou en cercle au choix | ✅ | ✅ |
 | **Saisie des opérations** | Dépense, revenu, virement, ordre de bourse, mensualité de crédit ; libellés et catégories suggérés | ✅ | ✅ |
 | **Saisie rapide en grille** | Dépenses et revenus en série au clavier, catégorie proposée d'après le libellé | — | ✅ |
-| **Opérations récurrentes** | Loyer, salaire, abonnements… créés tout seuls chaque mois, trimestre ou année | ✅ | ✅ |
+| **Opérations récurrentes** | Loyer, salaire, abonnements… créés tout seuls chaque mois, trimestre ou année ; rangées par section (logement, abonnements, assurances, virements, autres) | ✅ | ✅ |
 | **Crédits** | Tableau d'amortissement, mensualités automatiques, capital restant dû, valeur nette du bien financé | ✅ | ✅ |
 | **Biens** | Achat et vente de biens immobiliers ou d'objets de collection, plus-values | ✅ | ✅ |
 | **Bourse et livrets** | Positions, prix de revient, plus-values latentes et réalisées ; relevés et intérêts des livrets | ✅ | ✅ |
