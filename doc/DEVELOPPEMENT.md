@@ -646,8 +646,10 @@ bord** de pilotage plutôt qu'une suite d'écrans.
 - **Bilan › Mois par mois** (pilule) : dépenses et revenus des douze derniers mois,
   tous comptes : moyennes (dépenses, revenus, taux d'épargne), plus fortes
   hausses du dernier mois, barres mois par mois, tableau catégories × mois
-  (moyenne des mois complets, écart du dernier mois). Un clic sur une case
-  ouvre ses opérations.
+  (moyenne des mois complets, écart du dernier mois). L'en-tête des mois du
+  tableau reste en haut de la zone visible quand la page défile sous lui
+  (jusqu'à la dernière ligne), et suit le défilement horizontal. Un clic sur
+  une case ouvre ses opérations.
 - **Recherche** (pilule, Ctrl+F) : recherche dans toutes les
   opérations (mots sans accents ni majuscules dans le libellé, les notes, la
   catégorie, les comptes ; montant exact ; filtres de compte, de catégorie, de

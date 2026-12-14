@@ -1,6 +1,7 @@
 package fr.maubin.patrimoineplus.desktop.ui.screens
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -202,7 +212,9 @@ private fun MonthBars(inTable: ExpenseAnalysis)
 
 /*
 	Tableau catégories × mois : dépenses puis revenus, totaux, épargne et taux
-	d'épargne ; défile horizontalement si la fenêtre est étroite.
+	d'épargne ; défile horizontalement si la fenêtre est étroite. L'en-tête
+	des mois reste en haut de la zone visible quand la page défile sous lui,
+	jusqu'à la dernière ligne du tableau.
 	inTable   : tableau d'analyse
 	inOnCell  : clic sur une case (catégorie, mois)
 */
@@ -213,17 +225,29 @@ private fun Table(
 )
 {
 	val vStrong = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)	// lignes de total
-	BoxWithConstraints(Modifier.fillMaxWidth()) {
+	var vHidden by remember { mutableFloatStateOf(0f) }								// hauteur du tableau passée au-dessus de la zone visible, en pixels
+	var vHead   by remember { mutableFloatStateOf(0f) }								// hauteur de l'en-tête, en pixels
+	BoxWithConstraints(Modifier.fillMaxWidth().onGloballyPositioned { inTableBox ->
+		vHidden = (inTableBox.boundsInWindow().top - inTableBox.positionInWindow().y).coerceIn(0f, (inTableBox.size.height - vHead).coerceAtLeast(0f))
+	}) {
 	val vMonth  = ((maxWidth - 200.dp - 168.dp) / inTable.months.size).coerceAtLeast(58.dp)	// largeur d'un mois
 	CompositionLocalProvider(LocalColumns provides Columns(month = vMonth)) {
 	Column(Modifier.horizontalScroll(rememberScrollState())) {
-		Row(Modifier.heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
-			Spacer(Modifier.width(LocalColumns.current.name))
-			inTable.months.forEachIndexed { inIndex, inMonth -> HeadCell(monthLabel(inMonth, inIndex == inTable.currentIndex), LocalColumns.current.month) }
-			HeadCell("Moyenne", LocalColumns.current.summary)
-			HeadCell("Écart", LocalColumns.current.summary)
+		Column(
+			Modifier
+				.zIndex(1f)
+				.onSizeChanged { vHead = it.height.toFloat() }
+				.graphicsLayer { translationY = vHidden }
+				.background(MaterialTheme.colorScheme.surface)
+		) {
+			Row(Modifier.heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
+				Spacer(Modifier.width(LocalColumns.current.name))
+				inTable.months.forEachIndexed { inIndex, inMonth -> HeadCell(monthLabel(inMonth, inIndex == inTable.currentIndex), LocalColumns.current.month) }
+				HeadCell("Moyenne", LocalColumns.current.summary)
+				HeadCell("Écart", LocalColumns.current.summary)
+			}
+			HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 		}
-		HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 		Section("Dépenses")
 		inTable.expenses.forEach { inRow -> CategoryRow(inTable, inRow, inOnCell) }
 		TotalRow(inTable, "Total des dépenses", inTable.totalExpense, vStrong)

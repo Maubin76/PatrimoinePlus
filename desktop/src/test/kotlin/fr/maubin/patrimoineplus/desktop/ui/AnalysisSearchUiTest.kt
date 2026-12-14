@@ -1,6 +1,18 @@
 package fr.maubin.patrimoineplus.desktop.ui
 
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.performSemanticsAction
@@ -96,6 +108,28 @@ class AnalysisSearchUiTest
 		assertEquals(Screen.SEARCH, vApp.navigation.value.screen)
 		assertEquals(vRow.category.id, vApp.query.value.categoryId)
 		assertEquals(vTable.months[vCol].atDay(1), vApp.query.value.from)
+	}
+
+	/*
+		Bilan, mois par mois : une fois la page descendue jusqu'au bas du
+		tableau par catégorie, l'en-tête des mois reste visible en haut, au-dessus
+		des lignes (capture 12-analyse-entete-fixe.png).
+	*/
+	@Test
+	fun monthHeaderStaysVisible()
+	{
+		val vApp = demo()																// démonstration
+		vApp.show(Screen.REPORT); vApp.showReportTab(fr.maubin.patrimoineplus.desktop.ReportTab.MONTHLY)
+		fCompose.setContent { Box(Modifier.size(1024.dp, 480.dp)) { App(vApp) { null } } }	// fenêtre basse : le tableau la dépasse largement
+		fCompose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(hasText("Par catégorie"))).let { it[it.fetchSemanticsNodes().size - 1] }
+			.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }	// page descendue jusqu'en bas
+		fCompose.waitForIdle()
+		File("build/captures-desktop").apply { mkdirs() }.resolve("12-analyse-entete-fixe.png").writeBytes(org.jetbrains.skia.Image.makeFromBitmap(fCompose.onRoot().captureToImage().asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)!!.bytes)
+		val vRate = fCompose.onNodeWithText("Taux d’épargne").assertIsDisplayed()		// dernière ligne du tableau
+		val vHead = fCompose.onAllNodesWithText("sept.").let { it[it.fetchSemanticsNodes().size - 1] }.assertIsDisplayed()	// mois de l'en-tête du tableau (après celui des barres)
+		assertTrue(vHead.getBoundsInRoot().bottom < vRate.getBoundsInRoot().top)
+		assertEquals(vHead.fetchSemanticsNode().size.height.toFloat(), vHead.getBoundsInRoot().let { it.bottom - it.top }.value, 0.5f)	// en-tête entier, pas rogné par le haut de la page
+		fCompose.onNodeWithText("Par catégorie").assertIsNotDisplayed()					// le haut du tableau est passé au-dessus
 	}
 
 	/*
