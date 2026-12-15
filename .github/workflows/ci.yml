@@ -184,7 +184,7 @@ jobs:
       - name: Contrôler l'appli empaquetée
         shell: bash
         run: |
-          mkdir -p controle && unzip -q desktop/build/distributions/PatrimoinePlus-*-windows.zip -d controle
+          mkdir -p controle && (cd controle && jar xf ../desktop/build/distributions/PatrimoinePlus-*-windows.zip)   # jar du JDK : unzip n'est plus garanti sur windows-latest
           ./controle/PatrimoinePlus/PatrimoinePlus.exe --autotest
 
       - name: Garder le zip
@@ -258,7 +258,7 @@ jobs:
         shell: bash
         run: |
           ./gradlew :desktop:packageZip
-          mkdir -p controle && unzip -q desktop/build/distributions/PatrimoinePlus-*-windows.zip -d controle
+          mkdir -p controle && (cd controle && jar xf ../desktop/build/distributions/PatrimoinePlus-*-windows.zip)   # jar du JDK : unzip n'est plus garanti sur windows-latest
           ./controle/PatrimoinePlus/PatrimoinePlus.exe --autotest
 
   release:
